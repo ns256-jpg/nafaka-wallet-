@@ -1,0 +1,162 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "@fontsource-variable/geist";
+
+@custom-variant dark (&:is(.dark *));
+
+/* NAFAKA: midnight navy, one blue for actions, green only for money in */
+:root {
+  --background: #080c14;
+  --foreground: #f7f9ff;
+  --card: #131e33;
+  --card-foreground: #f7f9ff;
+  --popover: #131e33;
+  --popover-foreground: #eaf0ff;
+  --primary: #4c8dff;
+  --primary-foreground: #06101f;
+  --secondary: #1b2945;
+  --secondary-foreground: #eaf0ff;
+  --muted: #1b2945;
+  --muted-foreground: #aebad6;
+  --accent: #1b2945;
+  --accent-foreground: #eaf0ff;
+  --destructive: #ff5c6c;
+  --border: #2b3a5c;
+  --input: #2b3a5c;
+  --ring: #4c8dff;
+  --chart-1: #4c8dff;
+  --chart-2: #8b7bff;
+  --chart-3: #2fd38a;
+  --chart-4: #f5b544;
+  --chart-5: #ff5c6c;
+  --radius: 0.75rem;
+  --sidebar: #0b111c;
+  --sidebar-foreground: #eaf0ff;
+  --sidebar-primary: #4c8dff;
+  --sidebar-primary-foreground: #06101f;
+  --sidebar-accent: #17243d;
+  --sidebar-accent-foreground: #eaf0ff;
+  --sidebar-border: #2b3a5c;
+  --sidebar-ring: #4c8dff;
+}
+
+@theme inline {
+  --font-sans: "Geist Variable", system-ui, sans-serif;
+  --font-heading: "Geist Variable", system-ui, sans-serif;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: 1rem;
+  --radius-2xl: 1.25rem;
+  --radius-3xl: 1.5rem;
+}
+
+/* Colours used by name in the pages (the older names keep working) */
+@theme {
+  --color-surface: #131e33;
+  --color-primaryHover: #3b78e6;
+  --color-success: #2fd38a;
+  --color-warning: #f5b544;
+  --color-danger: #ff5c6c;
+  --color-subtle: #2b3a5c;
+  --color-income: #2fd38a;
+  --color-warn: #f5b544;
+
+  --shadow-card: 0 4px 24px rgba(0, 0, 0, 0.4);
+  --shadow-glow: 0 0 20px rgba(76, 141, 255, 0.15);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+  }
+  html {
+    color-scheme: dark;
+  }
+  button {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  ::-webkit-scrollbar {
+    width: 4px;
+    height: 4px;
+  }
+  ::-webkit-scrollbar-track {
+    background: #0f1624;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #1d2840;
+    border-radius: 2px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #4c8dff;
+  }
+}
+
+/* Every amount lines up in columns, like a bank statement */
+.num {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+
+/* The one lifted surface: the balance */
+.ledger {
+  background: linear-gradient(180deg, #1a2842 0%, #131e33 100%);
+  border: 1px solid var(--border);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 16px 40px -12px rgba(0, 0, 0, 0.55);
+}
+
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
