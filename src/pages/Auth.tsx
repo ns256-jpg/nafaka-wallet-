@@ -5,6 +5,7 @@ import {
   Mail, Lock, User, Phone, AtSign, Eye, EyeOff, Loader2
 } from "lucide-react";
 import { Input, Button, Alert } from "../components/ui/index.tsx";
+import { errorCode } from "../services/api";
 
 interface RegisterResponse {
   requiresVerification?: boolean;
@@ -90,9 +91,17 @@ export function AuthPage({
         setVerificationCode("");
         setSuccess("Email verified successfully. You can now sign in.");
       }
-    } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : "Something went wrong");
-    } finally {
+   } catch (e: unknown) {
+  if (mode === "login" && errorCode(e) === "EMAIL_NOT_VERIFIED") {
+    setVerificationEmail(form.email);
+    setVerificationCode("");
+    setMode("verify");
+    setError("");
+    setSuccess("Your email is not verified yet. Enter your verification code or request a new one below.");
+  } else {
+    setError(e instanceof Error ? e.message : "Something went wrong");
+  }
+} finally {
       setLoading(false);
     }
   };
