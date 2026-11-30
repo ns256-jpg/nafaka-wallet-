@@ -1,7 +1,17 @@
-﻿import { useEffect, useState, useCallback } from "react";
+﻿
+import { useEffect, useState, useCallback } from "react";
 import { motion } from "framer-motion";
 import {
-  ArrowLeft, Crown, Users, Megaphone, HandCoins, Receipt, Trash2, Check, X, Clock,
+  ArrowLeft,
+  Crown,
+  Users,
+  Megaphone,
+  HandCoins,
+  Receipt,
+  Trash2,
+  Check,
+  X,
+  Clock,
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -10,7 +20,11 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Progress } from "@/components/ui/progress";
 import {
-  Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
 } from "@/components/ui/dialog";
 import { groupsAPI, loansAPI } from "@/services/api";
 import type { User } from "@/types";
@@ -23,7 +37,11 @@ interface Props {
 }
 
 const kes = (n: unknown) =>
-  "KES " + Number(n || 0).toLocaleString("en-KE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  "KES " +
+  Number(n || 0).toLocaleString("en-KE", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
 
 const shortDate = (d?: string) =>
   d
@@ -33,23 +51,41 @@ const shortDate = (d?: string) =>
         year: "numeric",
       })
     : "Not scheduled";
-const container = { hidden: {}, show: { transition: { staggerChildren: 0.05 } } };
-const item = { hidden: { opacity: 0, y: 12 }, show: { opacity: 1, y: 0 } };
+
+const container = {
+  hidden: {},
+  show: { transition: { staggerChildren: 0.05 } },
+};
+
+const item = {
+  hidden: { opacity: 0, y: 12 },
+  show: { opacity: 1, y: 0 },
+};
 
 const TABS = ["Overview", "Members", "Loans", "Notices"] as const;
 type Tab = (typeof TABS)[number];
 
 const statusStyle = (s: string) => {
   switch (s?.toUpperCase()) {
-    case "ACTIVE": return "bg-chart-3/15 text-chart-3";
-    case "PENDING": return "bg-chart-4/15 text-chart-4";
-    case "REPAID": return "bg-primary/15 text-primary";
-    case "REJECTED": return "bg-destructive/15 text-destructive";
-    default: return "bg-muted text-muted-foreground";
+    case "ACTIVE":
+      return "bg-chart-3/15 text-chart-3";
+    case "PENDING":
+      return "bg-chart-4/15 text-chart-4";
+    case "REPAID":
+      return "bg-primary/15 text-primary";
+    case "REJECTED":
+      return "bg-destructive/15 text-destructive";
+    default:
+      return "bg-muted text-muted-foreground";
   }
 };
 
-export function GroupDetailPage({ user, groupId, navigate, refreshBalance }: Props) {
+export function GroupDetailPage({
+  user,
+  groupId,
+  navigate,
+  refreshBalance,
+}: Props) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [group, setGroup] = useState<any>(null);
@@ -67,26 +103,43 @@ export function GroupDetailPage({ user, groupId, navigate, refreshBalance }: Pro
 
   const load = useCallback(async () => {
     if (!groupId) return;
+
     try {
-      const [g, a] = await Promise.allSettled([groupsAPI.getOne(groupId), groupsAPI.getAnalytics(groupId)]);
+      const [g, a] = await Promise.allSettled([
+        groupsAPI.getOne(groupId),
+        groupsAPI.getAnalytics(groupId),
+      ]);
+
       if (g.status === "fulfilled") {
         setGroup(g.value.group);
         setIsAdmin(!!g.value.isAdmin);
         setError("");
       } else {
-        setError((g.reason as Error)?.message || "Could not load group");
+        setError(
+          (g.reason as Error)?.message || "Could not load group"
+        );
       }
-      if (a.status === "fulfilled") setStats(a.value);
+
+      if (a.status === "fulfilled") {
+        setStats(a.value);
+      }
     } finally {
       setLoading(false);
     }
   }, [groupId]);
 
-  useEffect(() => { setLoading(true); load(); }, [load]);
+  useEffect(() => {
+    setLoading(true);
+    load();
+  }, [load]);
 
-  const run = async (key: string, fn: () => Promise<unknown>) => {
+  const run = async (
+    key: string,
+    fn: () => Promise<unknown>
+  ) => {
     setBusy(key);
     setError("");
+
     try {
       await fn();
       await load();
@@ -100,6 +153,7 @@ export function GroupDetailPage({ user, groupId, navigate, refreshBalance }: Pro
 
   const postNotice = () => {
     if (!notice.trim() || !groupId) return;
+
     run("notice", async () => {
       await groupsAPI.postNotice(groupId, notice.trim());
       setNotice("");
@@ -108,13 +162,29 @@ export function GroupDetailPage({ user, groupId, navigate, refreshBalance }: Pro
 
   const requestLoan = async () => {
     setLoanError("");
+
     if (!groupId) return;
-    if (!Number(loanAmount) || Number(loanAmount) < 1) return setLoanError("Enter an amount of at least KES 1.");
+
+    if (!Number(loanAmount) || Number(loanAmount) < 1) {
+      setLoanError("Enter an amount of at least KES 1.");
+      return;
+    }
+
     setBusy("loan");
+
     try {
-      await loansAPI.request(groupId, Number(loanAmount), loanReason.trim() || undefined, Number(loanMonths) || 3);
+      await loansAPI.request(
+        groupId,
+        Number(loanAmount),
+        loanReason.trim() || undefined,
+        Number(loanMonths) || 3
+      );
+
       setLoanOpen(false);
-      setLoanAmount(""); setLoanReason(""); setLoanMonths("3");
+      setLoanAmount("");
+      setLoanReason("");
+      setLoanMonths("3");
+
       await load();
     } catch (e: any) {
       setLoanError(e.message || "Could not request loan");
@@ -126,8 +196,15 @@ export function GroupDetailPage({ user, groupId, navigate, refreshBalance }: Pro
   if (!groupId) {
     return (
       <Card className="p-8 text-center">
-        <p className="text-sm text-muted-foreground">No group selected.</p>
-        <Button className="mt-4" onClick={() => navigate("Groups")}>Go to Groups</Button>
+        <p className="text-sm text-muted-foreground">
+          No group selected.
+        </p>
+        <Button
+          className="mt-4"
+          onClick={() => navigate("Groups")}
+        >
+          Go to Groups
+        </Button>
       </Card>
     );
   }
@@ -145,76 +222,168 @@ export function GroupDetailPage({ user, groupId, navigate, refreshBalance }: Pro
   if (!group) {
     return (
       <Card className="p-8 text-center">
-        <p className="text-sm text-destructive">{error || "Group not found."}</p>
-        <Button className="mt-4" onClick={() => navigate("Groups")}>Back to Groups</Button>
+        <p className="text-sm text-destructive">
+          {error || "Group not found."}
+        </p>
+        <Button
+          className="mt-4"
+          onClick={() => navigate("Groups")}
+        >
+          Back to Groups
+        </Button>
       </Card>
     );
   }
 
-  const members = (group.members || []).filter((m: any) => ["ACTIVE", "INVITED"].includes(m.status));
-  const activeMembers = members.filter((m: any) => m.status === "ACTIVE");
+  const members = (group.members || []).filter((m: any) =>
+    ["ACTIVE", "INVITED"].includes(m.status)
+  );
+
+  const activeMembers = members.filter(
+    (m: any) => m.status === "ACTIVE"
+  );
+
   const loans: any[] = group.loans || [];
   const notices: any[] = group.notices || [];
   const contributions: any[] = group.contributions || [];
-  const nameOf = (uid: string) => members.find((m: any) => m.userId === uid)?.user?.username;
-const rotation = stats?.rotation;
-const nextRecipient = rotation?.nextRecipient;
-const cycleDone = Number(rotation?.received ?? 0);
-const cycleTotal = Number(rotation?.total ?? activeMembers.length);
-const cyclePct = cycleTotal
-  ? Math.round((cycleDone / cycleTotal) * 100)
-  : 0;
+
+  const rotation = stats?.rotation;
+  const nextRecipient = rotation?.nextRecipient;
+
+  const nextRecipientName =
+    typeof nextRecipient === "string"
+      ? nextRecipient
+      : nextRecipient?.user?.username ||
+        nextRecipient?.username ||
+        nextRecipient?.user?.fullName ||
+        nextRecipient?.fullName ||
+        null;
+
+  const cycleDone = Number(rotation?.received ?? 0);
+  const cycleTotal = Number(
+    rotation?.total ?? activeMembers.length
+  );
+
+  const cyclePct = cycleTotal
+    ? Math.round((cycleDone / cycleTotal) * 100)
+    : 0;
+
   return (
-    <motion.div variants={container} initial="hidden" animate="show" className="space-y-5 pb-20 lg:pb-0">
+    <motion.div
+      variants={container}
+      initial="hidden"
+      animate="show"
+      className="space-y-5 pb-20 lg:pb-0"
+    >
       <motion.div variants={item}>
-        <button onClick={() => navigate("Groups")} className="mb-3 flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-          <ArrowLeft size={15} />Groups
+        <button
+          onClick={() => navigate("Groups")}
+          className="mb-3 flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+        >
+          <ArrowLeft size={15} />
+          Groups
         </button>
+
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <span className="grid h-12 w-12 place-items-center rounded-xl bg-primary/15 text-lg font-semibold text-primary">
               {group.name.charAt(0).toUpperCase()}
             </span>
+
             <div>
-              <h1 className="text-2xl font-semibold tracking-tight">{group.name}</h1>
+              <h1 className="text-2xl font-semibold tracking-tight">
+                {group.name}
+              </h1>
+
               <p className="text-sm text-muted-foreground">
-                {kes(group.contributionAmount)} {group.frequency?.toLowerCase()} Â· {Number(group.interestRate || 0)}% loan interest
+                {kes(group.contributionAmount)}{" "}
+                {group.frequency?.toLowerCase()} ·{" "}
+                {Number(group.interestRate || 0)}% loan interest
               </p>
             </div>
           </div>
+
           {isAdmin && (
             <span className="flex items-center gap-1 rounded-full bg-chart-4/15 px-3 py-1 text-xs font-medium text-chart-4">
-              <Crown size={13} />Admin
+              <Crown size={13} />
+              Admin
             </span>
           )}
         </div>
       </motion.div>
 
       {error && (
-        <div className="rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">{error}</div>
+        <div className="rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
+          {error}
+        </div>
       )}
 
       <motion.div variants={item}>
         <Card className="relative overflow-hidden border-primary/20 bg-gradient-to-br from-primary/25 via-card to-card p-6">
           <div className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-primary/20 blur-3xl" />
-          <p className="text-sm text-muted-foreground">Pool balance</p>
-          <p className="mt-1 text-4xl font-semibold tracking-tight">{kes(group.poolBalance)}</p>
+
+          <p className="text-sm text-muted-foreground">
+            Pool balance
+          </p>
+
+          <p className="mt-1 text-4xl font-semibold tracking-tight">
+            {kes(group.poolBalance)}
+          </p>
+
           <div className="mt-5 grid grid-cols-2 gap-4 text-sm sm:grid-cols-4">
-            <div><p className="text-xs text-muted-foreground">Next contribution</p><p className="font-medium">{shortDate(group.nextContributionDate)}</p></div>
-            <div><p className="text-xs text-muted-foreground">Next payout</p><p className="font-medium">{shortDate(group.nextPayoutDate)}</p></div>
-            <div><p className="text-xs text-muted-foreground">Active members</p><p className="font-medium">{activeMembers.length}</p></div>
-            <div><p className="text-xs text-muted-foreground">Status</p><p className="font-medium">{group.status === "ACTIVE" ? "Active" : "Waiting for members"}</p></div>
+            <div>
+              <p className="text-xs text-muted-foreground">
+                Next contribution
+              </p>
+              <p className="font-medium">
+                {shortDate(group.nextContributionDate)}
+              </p>
+            </div>
+
+            <div>
+              <p className="text-xs text-muted-foreground">
+                Next payout
+              </p>
+              <p className="font-medium">
+                {shortDate(group.nextPayoutDate)}
+              </p>
+            </div>
+
+            <div>
+              <p className="text-xs text-muted-foreground">
+                Active members
+              </p>
+              <p className="font-medium">
+                {activeMembers.length}
+              </p>
+            </div>
+
+            <div>
+              <p className="text-xs text-muted-foreground">
+                Status
+              </p>
+              <p className="font-medium">
+                {group.status === "ACTIVE"
+                  ? "Active"
+                  : "Waiting for members"}
+              </p>
+            </div>
           </div>
         </Card>
       </motion.div>
 
-      <motion.div variants={item} className="flex gap-1 rounded-xl border bg-card p-1">
+      <motion.div
+        variants={item}
+        className="flex gap-1 rounded-xl border bg-card p-1"
+      >
         {TABS.map((t) => (
           <button
             key={t}
             onClick={() => setTab(t)}
             className={`flex-1 rounded-lg px-3 py-2 text-sm font-medium transition ${
-              tab === t ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"
+              tab === t
+                ? "bg-primary text-primary-foreground"
+                : "text-muted-foreground hover:text-foreground"
             }`}
           >
             {t}
@@ -223,39 +392,102 @@ const cyclePct = cycleTotal
       </motion.div>
 
       {tab === "Overview" && (
-        <motion.div variants={item} className="space-y-4">
+        <motion.div
+          variants={item}
+          className="space-y-4"
+        >
           <div className="grid gap-3 sm:grid-cols-3">
-            <Card className="p-4"><p className="text-xs text-muted-foreground">Total contributed</p><p className="mt-1 text-lg font-semibold">{kes(stats?.totalContributed)}</p></Card>
-            <Card className="p-4"><p className="text-xs text-muted-foreground">Total paid out</p><p className="mt-1 text-lg font-semibold">{kes(stats?.totalPaidOut)}</p></Card>
-            <Card className="p-4"><p className="text-xs text-muted-foreground">Missed contributions</p><p className="mt-1 text-lg font-semibold">{stats?.missedContributions ?? 0}</p></Card>
+            <Card className="p-4">
+              <p className="text-xs text-muted-foreground">
+                Total contributed
+              </p>
+              <p className="mt-1 text-lg font-semibold">
+                {kes(stats?.totalContributed)}
+              </p>
+            </Card>
+
+            <Card className="p-4">
+              <p className="text-xs text-muted-foreground">
+                Total paid out
+              </p>
+              <p className="mt-1 text-lg font-semibold">
+                {kes(stats?.totalPaidOut)}
+              </p>
+            </Card>
+
+            <Card className="p-4">
+              <p className="text-xs text-muted-foreground">
+                Missed contributions
+              </p>
+              <p className="mt-1 text-lg font-semibold">
+                {stats?.missedContributions ?? 0}
+              </p>
+            </Card>
           </div>
 
           <Card className="p-5">
             <h2 className="mb-1 font-medium">Rotation</h2>
+
             <p className="text-sm text-muted-foreground">
-{nextRecipient
-  ? `Next payout goes to ${nextRecipient}`
-  : "Everyone has received a payout this cycle"}            </p>
+              {nextRecipientName
+                ? `Next payout goes to ${nextRecipientName}`
+                : "Everyone has received a payout this cycle"}
+            </p>
+
             <Progress value={cyclePct} className="mt-3" />
-            <p className="mt-2 text-xs text-muted-foreground">{cycleDone} of {cycleTotal} members paid out</p>
+
+            <p className="mt-2 text-xs text-muted-foreground">
+              {cycleDone} of {cycleTotal} members paid out
+            </p>
           </Card>
 
           <Card className="p-5">
-            <h2 className="mb-3 flex items-center gap-2 font-medium"><Receipt size={16} className="text-primary" />·</h2>
+            <h2 className="mb-3 flex items-center gap-2 font-medium">
+              <Receipt size={16} className="text-primary" />
+              Recent contributions
+            </h2>
+
             {contributions.length === 0 ? (
-              <p className="py-4 text-center text-sm text-muted-foreground">No contributions collected yet.</p>
+              <p className="py-4 text-center text-sm text-muted-foreground">
+                No contributions collected yet.
+              </p>
             ) : (
               <div className="divide-y divide-border">
                 {contributions.slice(0, 8).map((c: any) => (
-                  <div key={c.id} className="flex items-center justify-between py-2.5 text-sm">
+                  <div
+                    key={c.id}
+                    className="flex items-center justify-between py-2.5 text-sm"
+                  >
                     <div>
-                      <p className="font-medium">{c.member || "Former member"}</p>
-                      <p className="text-xs text-muted-foreground">{shortDate(c.createdAt)}</p>
+                      <p className="font-medium">
+                        {c.member?.user?.username ||
+                          c.member?.username ||
+                          c.member ||
+                          "Former member"}
+                      </p>
+
+                      <p className="text-xs text-muted-foreground">
+                        {shortDate(c.createdAt)}
+                      </p>
                     </div>
+
                     <div className="text-right">
-                      <p className="font-medium">{kes(c.amount)}</p>
-                      <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${c.status === "PAID" ? "bg-chart-3/15 text-chart-3" : "bg-destructive/15 text-destructive"}`}>
-                        {c.status === "PAID" ? "Paid" : c.status === "MISSED" ? "Missed" : c.status}
+                      <p className="font-medium">
+                        {kes(c.amount)}
+                      </p>
+
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                          c.status === "PAID"
+                            ? "bg-chart-3/15 text-chart-3"
+                            : "bg-destructive/15 text-destructive"
+                        }`}
+                      >
+                        {c.status === "PAID"
+                          ? "Paid"
+                          : c.status === "MISSED"
+                            ? "Missed"
+                            : c.status}
                       </span>
                     </div>
                   </div>
@@ -269,82 +501,185 @@ const cyclePct = cycleTotal
       {tab === "Members" && (
         <motion.div variants={item}>
           <Card className="p-5">
-            <h2 className="mb-3 flex items-center gap-2 font-medium"><Users size={16} className="text-primary" />Members ({members.length})</h2>
-            <div className="divide-y divide-border">
-              {members.map((m: any) => (
-                <div key={m.id} className="flex items-center gap-3 py-3">
-                  <span className="grid h-9 w-9 place-items-center rounded-full bg-primary/15 text-sm font-semibold text-primary">
-                    (m.label || m.username || "?").charAt(0).toUpperCase()
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium">
-                      {m.label || m.username || "Member"}
-{m.username && (
-  <span className="text-muted-foreground"> @{m.username}</span>
-)}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      Payout position {m.rotationOrder}
-                      {m.hasReceivedPayout ? " Â· Received" : ""}
-                      {m.userId === group.adminId ? " Â· Admin" : ""}
-                    </p>
-                  </div>
-                  <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${m.status === "ACTIVE" ? "bg-chart-3/15 text-chart-3" : "bg-chart-4/15 text-chart-4"}`}>
-                    {m.status === "ACTIVE" ? "Active" : "Invited"}
-                  </span>
-                  {isAdmin && m.status === "ACTIVE" && m.userId !== group.adminId && (
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      disabled={busy === `rm-${m.userId}` || m.hasReceivedPayout}
-                      onClick={() => {
-                        if (window.confirm(`Remove @${m.username || "this member"} from this group?`))
-                          run(`rm-${m.userId}`, () => groupsAPI.removeMember(group.id, m.userId));
-                      }}
+            <h2 className="mb-3 flex items-center gap-2 font-medium">
+              <Users size={16} className="text-primary" />
+              Members ({members.length})
+            </h2>
+
+            {members.length === 0 ? (
+              <p className="py-4 text-center text-sm text-muted-foreground">
+                No members found.
+              </p>
+            ) : (
+              <div className="divide-y divide-border">
+                {members.map((m: any) => {
+                  const username =
+                    m.user?.username || m.username || "";
+
+                  const fullName =
+                    m.user?.fullName ||
+                    m.label ||
+                    username ||
+                    "Member";
+
+                  const initial = fullName
+                    .charAt(0)
+                    .toUpperCase();
+
+                  return (
+                    <div
+                      key={m.id}
+                      className="flex items-center gap-3 py-3"
                     >
-                      <Trash2 size={14} />
-                    </Button>
-                  )}
-                </div>
-              ))}
-            </div>
+                      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary/15 text-sm font-semibold text-primary">
+                        {initial}
+                      </span>
+
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-medium">
+                          {fullName}
+                        </p>
+
+                        {username && (
+                          <p className="text-xs text-muted-foreground">
+                            @{username}
+                          </p>
+                        )}
+
+                        <p className="text-xs text-muted-foreground">
+                          Payout position{" "}
+                          {Number(m.rotationOrder ?? 0) + 1}
+                          {m.hasReceivedPayout
+                            ? " · Received"
+                            : ""}
+                          {m.userId === group.adminId
+                            ? " · Admin"
+                            : ""}
+                        </p>
+                      </div>
+
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                          m.status === "ACTIVE"
+                            ? "bg-chart-3/15 text-chart-3"
+                            : "bg-chart-4/15 text-chart-4"
+                        }`}
+                      >
+                        {m.status === "ACTIVE"
+                          ? "Active"
+                          : "Invited"}
+                      </span>
+
+                      {isAdmin &&
+                        m.status === "ACTIVE" &&
+                        m.userId !== group.adminId && (
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            disabled={
+                              busy === `rm-${m.userId}` ||
+                              m.hasReceivedPayout
+                            }
+                            onClick={() => {
+                              if (
+                                window.confirm(
+                                  `Remove @${username || "this member"} from this group?`
+                                )
+                              ) {
+                                run(
+                                  `rm-${m.userId}`,
+                                  () =>
+                                    groupsAPI.removeMember(
+                                      group.id,
+                                      m.userId
+                                    )
+                                );
+                              }
+                            }}
+                          >
+                            <Trash2 size={14} />
+                          </Button>
+                        )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </Card>
         </motion.div>
       )}
 
       {tab === "Loans" && (
-        <motion.div variants={item} className="space-y-4">
-          <div className="flex items-center justify-between">
+        <motion.div
+          variants={item}
+          className="space-y-4"
+        >
+          <div className="flex items-center justify-between gap-3">
             <p className="text-sm text-muted-foreground">
-              Borrow from the pool at {Number(group.interestRate || 0)}% interest. Every loan is visible to all members.
+              Borrow from the pool at{" "}
+              {Number(group.interestRate || 0)}% interest.
+              Every loan is visible to all members.
             </p>
-            <Button className="gap-2" onClick={() => { setLoanError(""); setLoanOpen(true); }}>
-              <HandCoins size={16} />Request loan
+
+            <Button
+              className="gap-2"
+              onClick={() => {
+                setLoanError("");
+                setLoanOpen(true);
+              }}
+            >
+              <HandCoins size={16} />
+              Request loan
             </Button>
           </div>
 
           {loans.length === 0 ? (
-            <Card className="p-8 text-center text-sm text-muted-foreground">No loans in this group yet.</Card>
+            <Card className="p-8 text-center text-sm text-muted-foreground">
+              No loans in this group yet.
+            </Card>
           ) : (
             loans.map((l: any) => {
               const total = Number(l.totalRepayable || 0);
               const paid = Number(l.amountRepaid || 0);
-              const pct = total ? Math.min(100, Math.round((paid / total) * 100)) : 0;
+
+              const pct = total
+                ? Math.min(
+                    100,
+                    Math.round((paid / total) * 100)
+                  )
+                : 0;
+
               return (
                 <Card key={l.id} className="p-5">
                   <div className="flex items-start justify-between gap-3">
                     <div>
-                      <p className="font-medium">{kes(l.amount)} <span className="text-sm text-muted-foreground">Â· @{l.borrower?.username}</span></p>
+                      <p className="font-medium">
+                        {kes(l.amount)}{" "}
+                        <span className="text-sm text-muted-foreground">
+                          · @
+                          {l.borrower?.username ||
+                            l.borrower?.fullName ||
+                            "Unknown member"}
+                        </span>
+                      </p>
+
                       <p className="text-xs text-muted-foreground">
-                        {l.reason || "No reason given"} Â· {shortDate(l.createdAt)}
+                        {l.reason || "No reason given"} ·{" "}
+                        {shortDate(l.createdAt)}
                       </p>
                     </div>
-                    <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${statusStyle(l.status)}`}>{l.status}</span>
+
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${statusStyle(l.status)}`}
+                    >
+                      {l.status}
+                    </span>
                   </div>
 
                   {["ACTIVE", "REPAID"].includes(l.status) && (
                     <div className="mt-3">
                       <Progress value={pct} />
+
                       <p className="mt-1.5 text-xs text-muted-foreground">
                         {kes(paid)} repaid of {kes(total)}
                       </p>
@@ -353,26 +688,67 @@ const cyclePct = cycleTotal
 
                   {isAdmin && l.status === "PENDING" && (
                     <div className="mt-3 flex gap-2">
-                      <Button size="sm" className="gap-1" disabled={busy === `ap-${l.id}`}
-                        onClick={() => run(`ap-${l.id}`, () => loansAPI.approve(l.id))}>
-                        <Check size={14} />Approve
+                      <Button
+                        size="sm"
+                        className="gap-1"
+                        disabled={busy === `ap-${l.id}`}
+                        onClick={() =>
+                          run(
+                            `ap-${l.id}`,
+                            () => loansAPI.approve(l.id)
+                          )
+                        }
+                      >
+                        <Check size={14} />
+                        Approve
                       </Button>
-                      <Button size="sm" variant="secondary" className="gap-1" disabled={busy === `rj-${l.id}`}
-                        onClick={() => run(`rj-${l.id}`, () => loansAPI.reject(l.id))}>
-                        <X size={14} />Reject
+
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        className="gap-1"
+                        disabled={busy === `rj-${l.id}`}
+                        onClick={() =>
+                          run(
+                            `rj-${l.id}`,
+                            () => loansAPI.reject(l.id)
+                          )
+                        }
+                      >
+                        <X size={14} />
+                        Reject
                       </Button>
                     </div>
                   )}
 
                   {(l.repayments || []).length > 0 && (
                     <div className="mt-3 border-t pt-3">
-                      <p className="mb-1.5 text-xs font-medium text-muted-foreground">Repayment schedule</p>
+                      <p className="mb-1.5 text-xs font-medium text-muted-foreground">
+                        Repayment schedule
+                      </p>
+
                       <div className="space-y-1">
                         {l.repayments.map((r: any) => (
-                          <div key={r.id} className="flex items-center justify-between text-xs">
-                            <span className="flex items-center gap-1 text-muted-foreground"><Clock size={12} />{shortDate(r.dueDate)}</span>
+                          <div
+                            key={r.id}
+                            className="flex items-center justify-between text-xs"
+                          >
+                            <span className="flex items-center gap-1 text-muted-foreground">
+                              <Clock size={12} />
+                              {shortDate(r.dueDate)}
+                            </span>
+
                             <span>{kes(r.amount)}</span>
-                            <span className={r.status === "PAID" ? "text-chart-3" : "text-muted-foreground"}>{r.status}</span>
+
+                            <span
+                              className={
+                                r.status === "PAID"
+                                  ? "text-chart-3"
+                                  : "text-muted-foreground"
+                              }
+                            >
+                              {r.status}
+                            </span>
                           </div>
                         ))}
                       </div>
@@ -386,28 +762,62 @@ const cyclePct = cycleTotal
       )}
 
       {tab === "Notices" && (
-        <motion.div variants={item} className="space-y-4">
+        <motion.div
+          variants={item}
+          className="space-y-4"
+        >
           {isAdmin && (
             <Card className="p-5">
-              <Label htmlFor="notice" className="mb-2 block">Post a notice to all members</Label>
+              <Label
+                htmlFor="notice"
+                className="mb-2 block"
+              >
+                Post a notice to all members
+              </Label>
+
               <div className="flex gap-2">
-                <Input id="notice" value={notice} onChange={(e) => setNotice(e.target.value)} placeholder="e.g. Meeting on Saturday at 4pm" />
-                <Button onClick={postNotice} disabled={busy === "notice" || !notice.trim()}>Post</Button>
+                <Input
+                  id="notice"
+                  value={notice}
+                  onChange={(e) => setNotice(e.target.value)}
+                  placeholder="e.g. Meeting on Saturday at 4pm"
+                />
+
+                <Button
+                  onClick={postNotice}
+                  disabled={busy === "notice" || !notice.trim()}
+                >
+                  Post
+                </Button>
               </div>
             </Card>
           )}
+
           <Card className="p-5">
-            <h2 className="mb-3 flex items-center gap-2 font-medium"><Megaphone size={16} className="text-primary" />Notice board</h2>
+            <h2 className="mb-3 flex items-center gap-2 font-medium">
+              <Megaphone size={16} className="text-primary" />
+              Notice board
+            </h2>
+
             {notices.length === 0 ? (
-              <p className="py-4 text-center text-sm text-muted-foreground">No notices yet.</p>
+              <p className="py-4 text-center text-sm text-muted-foreground">
+                No notices yet.
+              </p>
             ) : (
               <div className="space-y-3">
                 {notices.map((n: any) => (
-                  <div key={n.id} className="rounded-xl border bg-background/40 p-3">
+                  <div
+                    key={n.id}
+                    className="rounded-xl border bg-background/40 p-3"
+                  >
                     <p className="text-sm">{n.message}</p>
+
                     <p className="mt-1 text-xs text-muted-foreground">
-  {n.postedBy ? `@${n.postedBy}` : "Group administrator"} · {shortDate(n.createdAt)}
-</p>
+                      {n.postedBy
+                        ? `@${n.postedBy}`
+                        : "Group administrator"}{" "}
+                      · {shortDate(n.createdAt)}
+                    </p>
                   </div>
                 ))}
               </div>
@@ -420,29 +830,73 @@ const cyclePct = cycleTotal
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Request a loan</DialogTitle>
+
             <DialogDescription>
-              The group admin reviews your request. If approved, repayments are deducted from your wallet automatically.
+              The group admin reviews your request. If approved,
+              repayments are deducted from your wallet automatically.
             </DialogDescription>
           </DialogHeader>
+
           <div className="space-y-4">
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label htmlFor="l-amt">Amount (KES)</Label>
-                <Input id="l-amt" type="number" min={1} value={loanAmount} onChange={(e) => setLoanAmount(e.target.value)} placeholder="500" />
+
+                <Input
+                  id="l-amt"
+                  type="number"
+                  min={1}
+                  value={loanAmount}
+                  onChange={(e) =>
+                    setLoanAmount(e.target.value)
+                  }
+                  placeholder="500"
+                />
               </div>
+
               <div className="space-y-1.5">
-                <Label htmlFor="l-mo">Repay over (months)</Label>
-                <Input id="l-mo" type="number" min={1} value={loanMonths} onChange={(e) => setLoanMonths(e.target.value)} />
+                <Label htmlFor="l-mo">
+                  Repay over (months)
+                </Label>
+
+                <Input
+                  id="l-mo"
+                  type="number"
+                  min={1}
+                  value={loanMonths}
+                  onChange={(e) =>
+                    setLoanMonths(e.target.value)
+                  }
+                />
               </div>
             </div>
+
             <div className="space-y-1.5">
-              <Label htmlFor="l-re">Reason (optional)</Label>
-              <Input id="l-re" value={loanReason} onChange={(e) => setLoanReason(e.target.value)} placeholder="e.g. School fees" />
+              <Label htmlFor="l-re">
+                Reason (optional)
+              </Label>
+
+              <Input
+                id="l-re"
+                value={loanReason}
+                onChange={(e) =>
+                  setLoanReason(e.target.value)
+                }
+                placeholder="e.g. School fees"
+              />
             </div>
+
             {loanError && (
-              <p className="rounded-lg border border-destructive/30 bg-destructive/10 p-2.5 text-sm text-destructive">{loanError}</p>
+              <p className="rounded-lg border border-destructive/30 bg-destructive/10 p-2.5 text-sm text-destructive">
+                {loanError}
+              </p>
             )}
-            <Button className="h-11 w-full" onClick={requestLoan} disabled={busy === "loan"}>
+
+            <Button
+              className="h-11 w-full"
+              onClick={requestLoan}
+              disabled={busy === "loan"}
+            >
               {busy === "loan" ? "Sending..." : "Send request"}
             </Button>
           </div>
@@ -451,4 +905,3 @@ const cyclePct = cycleTotal
     </motion.div>
   );
 }
-
