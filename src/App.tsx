@@ -210,16 +210,33 @@ function Inner() {
     const data = await authAPI.login(email, password);
     handleSignedIn(data);
   };
-  const handleRegister = async (form: { fullName: string; email: string; phone: string; username: string; password: string }) => {
-    await authAPI.register(form);
-  };
+  const handleRegister = async (form: {
+  fullName: string;
+  email: string;
+  phone: string;
+  username: string;
+  password: string;
+}) => {
+  return await authAPI.register(form);
+};
+const handleVerifyEmail = async (email: string, code: string) => {
+  await authAPI.verifyEmail(email, code);
+};
+
+const handleResendVerification = async (email: string) => {
+  await authAPI.resendVerification(email);
+};
 
   if (!signedIn) {
     return (
       <>
         {notice && <div className="bg-warn/10 px-4 py-2.5 text-center text-sm text-warn">{notice}</div>}
-        <AuthPage onLogin={handleLogin} onRegister={handleRegister} {...({ onSignedIn: handleSignedIn } as object)} />
-      </>
+<AuthPage
+  onLogin={handleLogin}
+  onRegister={handleRegister}
+  onVerifyEmail={handleVerifyEmail}
+  onResendVerification={handleResendVerification}
+/>      </>
     );
   }
 
