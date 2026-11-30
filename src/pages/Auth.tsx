@@ -92,26 +92,18 @@ export function AuthPage({
         setSuccess("Email verified successfully. You can now sign in.");
       }
    } catch (e: unknown) {
-  const message = e instanceof Error ? e.message : "";
-
-  if (
-    mode === "login" &&
-    (
-      errorCode(e) === "EMAIL_NOT_VERIFIED" ||
-      message.includes("before requesting another code")
-    )
-  ) {
+  if (mode === "login" && errorCode(e) === "EMAIL_NOT_VERIFIED") {
     setVerificationEmail(form.email);
     setVerificationCode("");
     setMode("verify");
     setError("");
     setSuccess("Your email is not verified yet. Enter your verification code or request a new one below.");
   } else {
-    setError(message || "Something went wrong");
+    setError(e instanceof Error ? e.message : "Something went wrong");
   }
 } finally {
-      setLoading(false);
-    }
+  setLoading(false);
+}
   };
 
   const handleResend = async () => {
