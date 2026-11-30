@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from "react";
+﻿import { useEffect, useState, useCallback } from "react";
 import { motion } from "framer-motion";
 import {
   ArrowLeft, Crown, Users, Megaphone, HandCoins, Receipt, Trash2, Check, X, Clock,
@@ -26,7 +26,7 @@ const kes = (n: unknown) =>
   "KES " + Number(n || 0).toLocaleString("en-KE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 const shortDate = (d?: string) =>
-  d ? new Date(d).toLocaleDateString("en-KE", { day: "numeric", month: "short", year: "numeric" }) : "—";
+  d ? new Date(d).toLocaleDateString("en-KE", { day: "numeric", month: "short", year: "numeric" }) : "â€”";
 
 const container = { hidden: {}, show: { transition: { staggerChildren: 0.05 } } };
 const item = { hidden: { opacity: 0, y: 12 }, show: { opacity: 1, y: 0 } };
@@ -170,7 +170,7 @@ export function GroupDetailPage({ user, groupId, navigate, refreshBalance }: Pro
             <div>
               <h1 className="text-2xl font-semibold tracking-tight">{group.name}</h1>
               <p className="text-sm text-muted-foreground">
-                {kes(group.contributionAmount)} {group.frequency?.toLowerCase()} · {Number(group.interestRate || 0)}% loan interest
+                {kes(group.contributionAmount)} {group.frequency?.toLowerCase()} Â· {Number(group.interestRate || 0)}% loan interest
               </p>
             </div>
           </div>
@@ -240,7 +240,7 @@ export function GroupDetailPage({ user, groupId, navigate, refreshBalance }: Pro
                 {contributions.slice(0, 8).map((c: any) => (
                   <div key={c.id} className="flex items-center justify-between py-2.5 text-sm">
                     <div>
-                      <p className="font-medium">@{nameOf(c.userId || c.memberId) || "member"}</p>
+                      <p className="font-medium">{c.member || "Former member"}</p>
                       <p className="text-xs text-muted-foreground">{shortDate(c.createdAt)}</p>
                     </div>
                     <div className="text-right">
@@ -273,8 +273,8 @@ export function GroupDetailPage({ user, groupId, navigate, refreshBalance }: Pro
                     </p>
                     <p className="text-xs text-muted-foreground">
                       Payout position {m.rotationOrder}
-                      {m.hasReceivedPayout ? " · Received" : ""}
-                      {m.userId === group.adminId ? " · Admin" : ""}
+                      {m.hasReceivedPayout ? " Â· Received" : ""}
+                      {m.userId === group.adminId ? " Â· Admin" : ""}
                     </p>
                   </div>
                   <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${m.status === "ACTIVE" ? "bg-chart-3/15 text-chart-3" : "bg-chart-4/15 text-chart-4"}`}>
@@ -322,9 +322,9 @@ export function GroupDetailPage({ user, groupId, navigate, refreshBalance }: Pro
                 <Card key={l.id} className="p-5">
                   <div className="flex items-start justify-between gap-3">
                     <div>
-                      <p className="font-medium">{kes(l.amount)} <span className="text-sm text-muted-foreground">· @{l.borrower?.username}</span></p>
+                      <p className="font-medium">{kes(l.amount)} <span className="text-sm text-muted-foreground">Â· @{l.borrower?.username}</span></p>
                       <p className="text-xs text-muted-foreground">
-                        {l.reason || "No reason given"} · {shortDate(l.createdAt)}
+                        {l.reason || "No reason given"} Â· {shortDate(l.createdAt)}
                       </p>
                     </div>
                     <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${statusStyle(l.status)}`}>{l.status}</span>
@@ -393,7 +393,7 @@ export function GroupDetailPage({ user, groupId, navigate, refreshBalance }: Pro
                 {notices.map((n: any) => (
                   <div key={n.id} className="rounded-xl border bg-background/40 p-3">
                     <p className="text-sm">{n.message}</p>
-                    <p className="mt-1 text-xs text-muted-foreground">@{n.poster?.username} · {shortDate(n.createdAt)}</p>
+                    <p className="mt-1 text-xs text-muted-foreground">@{n.poster?.username} Â· {shortDate(n.createdAt)}</p>
                   </div>
                 ))}
               </div>
@@ -437,3 +437,4 @@ export function GroupDetailPage({ user, groupId, navigate, refreshBalance }: Pro
     </motion.div>
   );
 }
+
