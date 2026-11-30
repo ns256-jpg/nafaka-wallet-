@@ -26,8 +26,13 @@ const kes = (n: unknown) =>
   "KES " + Number(n || 0).toLocaleString("en-KE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 const shortDate = (d?: string) =>
-  d ? new Date(d).toLocaleDateString("en-KE", { day: "numeric", month: "short", year: "numeric" }) : "â€”";
-
+  d
+    ? new Date(d).toLocaleDateString("en-KE", {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+      })
+    : "Not scheduled";
 const container = { hidden: {}, show: { transition: { staggerChildren: 0.05 } } };
 const item = { hidden: { opacity: 0, y: 12 }, show: { opacity: 1, y: 0 } };
 
@@ -152,10 +157,13 @@ export function GroupDetailPage({ user, groupId, navigate, refreshBalance }: Pro
   const notices: any[] = group.notices || [];
   const contributions: any[] = group.contributions || [];
   const nameOf = (uid: string) => members.find((m: any) => m.userId === uid)?.user?.username;
-  const nextRecipient = activeMembers.find((m: any) => !m.hasReceivedPayout);
-  const cycleDone = activeMembers.filter((m: any) => m.hasReceivedPayout).length;
-  const cyclePct = activeMembers.length ? Math.round((cycleDone / activeMembers.length) * 100) : 0;
-
+const rotation = stats?.rotation;
+const nextRecipient = rotation?.nextRecipient;
+const cycleDone = Number(rotation?.received ?? 0);
+const cycleTotal = Number(rotation?.total ?? activeMembers.length);
+const cyclePct = cycleTotal
+  ? Math.round((cycleDone / cycleTotal) * 100)
+  : 0;
   return (
     <motion.div variants={container} initial="hidden" animate="show" className="space-y-5 pb-20 lg:pb-0">
       <motion.div variants={item}>
@@ -225,14 +233,15 @@ export function GroupDetailPage({ user, groupId, navigate, refreshBalance }: Pro
           <Card className="p-5">
             <h2 className="mb-1 font-medium">Rotation</h2>
             <p className="text-sm text-muted-foreground">
-              {nextRecipient ? `Next payout goes to @${nextRecipient.user?.username}` : "Everyone has received a payout this cycle"}
-            </p>
+{nextRecipient
+  ? `Next payout goes to ${nextRecipient}`
+  : "Everyone has received a payout this cycle"}            </p>
             <Progress value={cyclePct} className="mt-3" />
-            <p className="mt-2 text-xs text-muted-foreground">{cycleDone} of {activeMembers.length} members paid out</p>
+            <p className="mt-2 text-xs text-muted-foreground">{cycleDone} of {cycleTotal} members paid out</p>
           </Card>
 
           <Card className="p-5">
-            <h2 className="mb-3 flex items-center gap-2 font-medium"><Receipt size={16} className="text-primary" />Recent contributions</h2>
+            <h2 className="mb-3 flex items-center gap-2 font-medium"><Receipt size={16} className="text-primary" />·</h2>
             {contributions.length === 0 ? (
               <p className="py-4 text-center text-sm text-muted-foreground">No contributions collected yet.</p>
             ) : (
@@ -265,11 +274,14 @@ export function GroupDetailPage({ user, groupId, navigate, refreshBalance }: Pro
               {members.map((m: any) => (
                 <div key={m.id} className="flex items-center gap-3 py-3">
                   <span className="grid h-9 w-9 place-items-center rounded-full bg-primary/15 text-sm font-semibold text-primary">
-                    {(m.user?.fullName || m.user?.username || "?").charAt(0).toUpperCase()}
+                    (m.label || m.username || "?").charAt(0).toUpperCase()
                   </span>
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-medium">
-                      {m.user?.fullName} <span className="text-muted-foreground">@{m.user?.username}</span>
+                      {m.label || m.username || "Member"}
+{m.username && (
+  <span className="text-muted-foreground"> @{m.username}</span>
+)}
                     </p>
                     <p className="text-xs text-muted-foreground">
                       Payout position {m.rotationOrder}
@@ -286,7 +298,7 @@ export function GroupDetailPage({ user, groupId, navigate, refreshBalance }: Pro
                       variant="secondary"
                       disabled={busy === `rm-${m.userId}` || m.hasReceivedPayout}
                       onClick={() => {
-                        if (window.confirm(`Remove @${m.user?.username} from this group?`))
+                        if (window.confirm(`Remove @${m.username || "this member"} from this group?`))
                           run(`rm-${m.userId}`, () => groupsAPI.removeMember(group.id, m.userId));
                       }}
                     >
@@ -393,7 +405,9 @@ export function GroupDetailPage({ user, groupId, navigate, refreshBalance }: Pro
                 {notices.map((n: any) => (
                   <div key={n.id} className="rounded-xl border bg-background/40 p-3">
                     <p className="text-sm">{n.message}</p>
-                    <p className="mt-1 text-xs text-muted-foreground">@{n.poster?.username} Â· {shortDate(n.createdAt)}</p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+  {n.postedBy ? `@${n.postedBy}` : "Group administrator"} · {shortDate(n.createdAt)}
+</p>
                   </div>
                 ))}
               </div>
