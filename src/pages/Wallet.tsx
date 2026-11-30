@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { motion } from "framer-motion";
 import { Plus, Send, HandCoins, Landmark, Check, Loader2 } from "lucide-react";
 import { Card } from "@/components/ui/card";
@@ -6,18 +6,15 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
-import { walletAPI, otpAPI, apiFetch } from "@/services/api";
+import { walletAPI, apiFetch, newKey, errorText, errorCode } from "@/services/api";
 import type { User } from "@/types";
-
-// Must match the backend's OTP purpose for withdrawals
-const OTP_PURPOSE = "WITHDRAWAL";
 
 const DEPOSIT_MAX = 150000;
 const WITHDRAW_MIN = 10;
 const WITHDRAW_MAX = 150000;
+const SEND_MAX = 300000;
 const POLL_MS = 3000;
 const WAIT_LIMIT_MS = 120000;
-const CODE_COOLDOWN_S = 60;
 
 interface Props {
   user: User;
@@ -43,9 +40,9 @@ interface Receipt {
   kind: TabId;
   amount: number;
   fee: number;
-  counterparty?: string;
+  who?: string;
+  reference?: string;
   at: Date;
-  message: string;
 }
 
 interface Waiting {
@@ -53,6 +50,16 @@ interface Waiting {
   amount: number;
   startedAt: number;
   timedOut: boolean;
+}
+
+interface Incoming {
+  id: string;
+  amount: number;
+  note: string | null;
+  status: string;
+  direction: string;
+  from: string;
+  expiresAt: string | null;
 }
 
 const HEADLINE: Record<TabId, string> = {
@@ -65,67 +72,88 @@ const HEADLINE: Record<TabId, string> = {
 const formatWhen = (d: Date) =>
   d.toLocaleString("en-KE", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
-const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+const sendFeeOf = (a: number) => Math.max(Math.ceil(Math.round(a * 100) / 20000), 2);
+const withdrawFeeOf = (a: number) => Math.max(Math.ceil(a / 100), 5);
 
 export function WalletPage({ user, balance, balanceLoading, refreshBalance, refreshUnread, navigate }: Props) {
   const [tab, setTab] = useState<TabId>("Deposit");
   const [amount, setAmount] = useState("");
   const [username, setUsername] = useState("");
   const [note, setNote] = useState("");
-  const [otp, setOtp] = useState("");
-  const [codeNote, setCodeNote] = useState("");
-  const [cooldown, setCooldown] = useState(0);
+  const [pin, setPin] = useState("");
   const [busy, setBusy] = useState(false);
-  const [sendingCode, setSendingCode] = useState(false);
   const [error, setError] = useState("");
   const [receipt, setReceipt] = useState<Receipt | null>(null);
   const [waiting, setWaiting] = useState<Waiting | null>(null);
+  const [incoming, setIncoming] = useState<Incoming[]>([]);
+  const [payingId, setPayingId] = useState<string | null>(null);
+
+  // One key per payment attempt. It is kept if the network failed, so a retry can't pay twice.
+  const keyRef = useRef<string | null>(null);
+  const getKey = () => (keyRef.current ??= newKey());
+  const resetKey = () => {
+    keyRef.current = null;
+  };
 
   const amt = Number(amount) || 0;
-  const sendFee = amt > 0 ? Math.max(Math.ceil(amt * 0.005), 2) : 0;
-  const withdrawFee = amt > 0 ? Math.max(Math.ceil(amt * 0.01), 5) : 0;
-  const cleanUser = username.trim().replace("@", "").toLowerCase();
+  const sendFee = amt > 0 ? sendFeeOf(amt) : 0;
+  const withdrawFee = amt > 0 ? withdrawFeeOf(amt) : 0;
+  const cleanUser = username.trim().replace(/^@/, "").toLowerCase();
 
   const clearForm = () => {
     setAmount("");
     setUsername("");
     setNote("");
-    setOtp("");
-    setCodeNote("");
+    setPin("");
+    setPayingId(null);
   };
 
   const switchTab = (t: TabId) => {
     setTab(t);
     setError("");
     setReceipt(null);
-    setOtp("");
-    setCodeNote("");
+    setPin("");
+    setPayingId(null);
+    resetKey();
   };
 
   const finish = (r: Receipt) => {
     setReceipt(r);
     clearForm();
+    resetKey();
     refreshBalance();
     refreshUnread();
   };
 
-  // Countdown for the resend button
+  const handleFail = (e: unknown) => {
+    const code = errorCode(e);
+    if (code !== "NETWORK" && code !== "SERVER_WAKING") resetKey();
+    if (code === "PIN_INVALID" || code === "PIN_LOCKED" || code === "PIN_RECOVERY_REQUIRED") setPin("");
+    setError(errorText(e));
+  };
+
+  const loadIncoming = useCallback(async () => {
+    try {
+      const res: any = await walletAPI.requests("incoming");
+      setIncoming((res.requests || []).filter((r: Incoming) => r.direction === "INCOMING" && r.status === "PENDING"));
+    } catch {
+      // The list is a convenience. Ignore failures here.
+    }
+  }, []);
+
   useEffect(() => {
-    if (cooldown <= 0) return;
-    const t = setTimeout(() => setCooldown((c) => c - 1), 1000);
-    return () => clearTimeout(t);
-  }, [cooldown]);
+    if (tab === "Request") loadIncoming();
+  }, [tab, loadIncoming]);
 
   // Watch a pending deposit until M-Pesa confirms or rejects it
   useEffect(() => {
     if (!waiting || waiting.timedOut) return;
-
     const timer = setInterval(async () => {
       try {
         const s: any = await apiFetch(`/mpesa/status/${waiting.id}`);
         if (s.status === "SUCCESS") {
           setWaiting(null);
-          finish({ kind: "Deposit", amount: waiting.amount, fee: 0, at: new Date(), message: "" });
+          finish({ kind: "Deposit", amount: waiting.amount, fee: 0, at: new Date(), reference: s.referenceCode });
         } else if (s.status === "FAILED") {
           setWaiting(null);
           setError("The deposit was not completed. You were not charged.");
@@ -137,42 +165,21 @@ export function WalletPage({ user, balance, balanceLoading, refreshBalance, refr
         // Network blip: try again on the next tick
       }
     }, POLL_MS);
-
     return () => clearInterval(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [waiting]);
 
-  const sendCode = async () => {
-    setError("");
-    setSendingCode(true);
-    try {
-      const res: any = await otpAPI.generate(OTP_PURPOSE);
-      setCodeNote(res?.message || "Code sent to your email.");
-      setCooldown(CODE_COOLDOWN_S);
-    } catch (e: any) {
-      const msg = String(e?.message || "");
-      const wait = msg.match(/wait (\d+) seconds/);
-      if (wait) {
-        setCooldown(Number(wait[1]));
-        setCodeNote("A code was sent a moment ago. Check your email.");
-      } else {
-        setError(msg || "Could not send the code");
-      }
-    } finally {
-      setSendingCode(false);
-    }
-  };
+  const pinOk = /^\d{4}$/.test(pin);
 
   const submit = async () => {
     setError("");
-
     if (amt < 1) return setError("Enter an amount of at least KES 1.");
     if ((tab === "Deposit" || tab === "Withdraw") && !Number.isInteger(amt))
       return setError("M-Pesa takes whole shillings only.");
     if ((tab === "Send" || tab === "Request") && !cleanUser) return setError("Enter the recipient's username.");
 
-    if (tab === "Deposit" && amt > DEPOSIT_MAX)
-      return setError(`The maximum deposit is ${kes(DEPOSIT_MAX)}.`);
+    if (tab === "Deposit" && amt > DEPOSIT_MAX) return setError(`The maximum deposit is ${kes(DEPOSIT_MAX)}.`);
+    if ((tab === "Send" || tab === "Request") && amt > SEND_MAX) return setError(`The maximum is ${kes(SEND_MAX)}.`);
     if (tab === "Send" && balance !== null && amt + sendFee > balance)
       return setError(`Insufficient balance. You need ${kes(amt + sendFee)} including the fee.`);
     if (tab === "Withdraw") {
@@ -180,8 +187,8 @@ export function WalletPage({ user, balance, balanceLoading, refreshBalance, refr
       if (amt > WITHDRAW_MAX) return setError(`The maximum withdrawal is ${kes(WITHDRAW_MAX)}.`);
       if (balance !== null && amt + withdrawFee > balance)
         return setError(`Insufficient balance. You need ${kes(amt + withdrawFee)} including the fee.`);
-      if (otp.length !== 6) return setError("Enter the 6-digit code from your email.");
     }
+    if ((tab === "Send" || tab === "Withdraw") && !pinOk) return setError("Enter your 4-digit PIN.");
 
     setBusy(true);
     try {
@@ -190,17 +197,47 @@ export function WalletPage({ user, balance, balanceLoading, refreshBalance, refr
         setWaiting({ id: res.transactionId, amount: amt, startedAt: Date.now(), timedOut: false });
         setAmount("");
       } else if (tab === "Send") {
-        const res: any = await walletAPI.send(cleanUser, amt, note.trim() || undefined);
-        finish({ kind: "Send", amount: amt, fee: sendFee, counterparty: cleanUser, at: new Date(), message: res?.message || "" });
+        const res: any = await walletAPI.send(cleanUser, amt, note.trim() || undefined, pin, { key: getKey() });
+        finish({ kind: "Send", amount: amt, fee: res.fee ?? sendFee, who: res.recipient || `@${cleanUser}`, reference: res.referenceCode, at: new Date() });
       } else if (tab === "Request") {
         const res: any = await walletAPI.request(cleanUser, amt, note.trim() || undefined);
-        finish({ kind: "Request", amount: amt, fee: 0, counterparty: cleanUser, at: new Date(), message: res?.message || "" });
+        finish({ kind: "Request", amount: amt, fee: 0, who: res.message?.match(/to (.+)\.$/)?.[1] || `@${cleanUser}`, at: new Date() });
       } else {
-        const res: any = await walletAPI.withdraw(amt, otp.trim());
-        finish({ kind: "Withdraw", amount: amt, fee: withdrawFee, at: new Date(), message: res?.message || "" });
+        const res: any = await walletAPI.withdraw(amt, pin, getKey());
+        finish({ kind: "Withdraw", amount: amt, fee: res.fee ?? withdrawFee, reference: res.referenceCode, at: new Date() });
       }
-    } catch (e: any) {
-      setError(e.message || "Something went wrong");
+    } catch (e) {
+      handleFail(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const payRequest = async (r: Incoming) => {
+    setError("");
+    if (!pinOk) return setError("Enter your 4-digit PIN to pay this request.");
+    setBusy(true);
+    try {
+      const res: any = await walletAPI.payRequest(r.id, pin, { key: getKey() });
+      finish({ kind: "Send", amount: r.amount, fee: res.fee ?? sendFeeOf(r.amount), who: res.recipient || r.from, reference: res.referenceCode, at: new Date() });
+      loadIncoming();
+    } catch (e) {
+      handleFail(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const declineRequest = async (r: Incoming) => {
+    setError("");
+    setBusy(true);
+    try {
+      await walletAPI.declineRequest(r.id);
+      setPayingId(null);
+      await loadIncoming();
+      refreshUnread();
+    } catch (e) {
+      handleFail(e);
     } finally {
       setBusy(false);
     }
@@ -220,14 +257,30 @@ export function WalletPage({ user, balance, balanceLoading, refreshBalance, refr
   };
 
   const subline = (r: Receipt) => {
-    if (r.kind === "Send") return `to @${r.counterparty}`;
-    if (r.kind === "Request") return `requested from @${r.counterparty}`;
+    if (r.kind === "Send") return `to ${r.who}`;
+    if (r.kind === "Request") return `requested from ${r.who}`;
     if (r.kind === "Withdraw") return "to your M-Pesa";
     return "from M-Pesa";
   };
 
-  const hasReceipt = receipt && (receipt.kind === "Send" || receipt.kind === "Withdraw" || receipt.kind === "Deposit");
   const showFees = receipt && (receipt.kind === "Send" || receipt.kind === "Withdraw");
+
+  const PinField = (
+    <div className="space-y-1.5">
+      <Label htmlFor="w-pin">Your NAFAKA PIN</Label>
+      <Input
+        id="w-pin"
+        type="password"
+        inputMode="numeric"
+        autoComplete="off"
+        maxLength={4}
+        value={pin}
+        onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))}
+        placeholder="4-digit PIN"
+        className="tracking-[0.5em]"
+      />
+    </div>
+  );
 
   return (
     <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="space-y-5 pb-20 lg:pb-0">
@@ -265,29 +318,18 @@ export function WalletPage({ user, balance, balanceLoading, refreshBalance, refr
 
       <Card className="p-5">
         {waiting ? (
-          <motion.div
-            initial={{ opacity: 0, scale: 0.98 }}
-            animate={{ opacity: 1, scale: 1 }}
-            className="flex flex-col items-center py-4 text-center"
-          >
+          <motion.div initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} className="flex flex-col items-center py-4 text-center">
             {waiting.timedOut ? (
               <>
                 <h2 className="text-lg font-semibold tracking-tight">Still waiting</h2>
                 <p className="mt-1 max-w-sm text-sm text-muted-foreground">
-                  We haven't heard from M-Pesa about your {kes(waiting.amount)} deposit yet. If you entered your PIN, it
-                  may still arrive. You'll be notified when it does.
+                  We haven't heard from M-Pesa about your {kes(waiting.amount)} deposit yet. If you entered your PIN, it may still arrive. You'll be notified when it does.
                 </p>
                 <div className="mt-6 flex w-full gap-2">
-                  <Button
-                    variant="secondary"
-                    className="h-11 flex-1"
-                    onClick={() => setWaiting({ ...waiting, startedAt: Date.now(), timedOut: false })}
-                  >
+                  <Button variant="secondary" className="h-11 flex-1" onClick={() => setWaiting({ ...waiting, startedAt: Date.now(), timedOut: false })}>
                     Check again
                   </Button>
-                  <Button className="h-11 flex-1" onClick={() => setWaiting(null)}>
-                    Close
-                  </Button>
+                  <Button className="h-11 flex-1" onClick={() => setWaiting(null)}>Close</Button>
                 </div>
               </>
             ) : (
@@ -300,18 +342,12 @@ export function WalletPage({ user, balance, balanceLoading, refreshBalance, refr
                 <p className="mt-2 max-w-sm text-sm text-muted-foreground">
                   Enter your M-Pesa PIN on {user.phone} to complete the deposit. This screen updates by itself.
                 </p>
-                <Button variant="secondary" className="mt-6 h-11 w-full" onClick={() => setWaiting(null)}>
-                  Stop waiting
-                </Button>
+                <Button variant="secondary" className="mt-6 h-11 w-full" onClick={() => setWaiting(null)}>Stop waiting</Button>
               </>
             )}
           </motion.div>
         ) : receipt ? (
-          <motion.div
-            initial={{ opacity: 0, scale: 0.98 }}
-            animate={{ opacity: 1, scale: 1 }}
-            className="flex flex-col items-center py-4 text-center"
-          >
+          <motion.div initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} className="flex flex-col items-center py-4 text-center">
             <motion.span
               initial={{ scale: 0.6 }}
               animate={{ scale: 1 }}
@@ -332,6 +368,9 @@ export function WalletPage({ user, balance, balanceLoading, refreshBalance, refr
                   <div className="flex justify-between"><span className="text-muted-foreground">Total deducted</span><span className="font-medium">{kes(receipt.amount + receipt.fee)}</span></div>
                 </>
               )}
+              {receipt.reference && (
+                <div className="flex justify-between"><span className="text-muted-foreground">Reference</span><span className="font-mono text-xs">{receipt.reference}</span></div>
+              )}
               <div className="flex justify-between"><span className="text-muted-foreground">Date</span><span>{formatWhen(receipt.at)}</span></div>
               {receipt.kind === "Withdraw" && (
                 <div className="flex justify-between"><span className="text-muted-foreground">Status</span><span className="text-chart-4">Processing</span></div>
@@ -345,18 +384,12 @@ export function WalletPage({ user, balance, balanceLoading, refreshBalance, refr
             )}
 
             <div className="mt-6 flex w-full gap-2">
-              {hasReceipt && (
-                <Button
-                  variant="secondary"
-                  className="h-11 flex-1"
-                  onClick={() => { setReceipt(null); navigate("Transactions"); }}
-                >
+              {receipt.kind !== "Request" && (
+                <Button variant="secondary" className="h-11 flex-1" onClick={() => { setReceipt(null); navigate("Transactions"); }}>
                   View receipt
                 </Button>
               )}
-              <Button className="h-11 flex-1" onClick={() => setReceipt(null)}>
-                Done
-              </Button>
+              <Button className="h-11 flex-1" onClick={() => setReceipt(null)}>Done</Button>
             </div>
           </motion.div>
         ) : (
@@ -366,7 +399,7 @@ export function WalletPage({ user, balance, balanceLoading, refreshBalance, refr
             {(tab === "Send" || tab === "Request") && (
               <div className="space-y-1.5">
                 <Label htmlFor="w-user">Username</Label>
-                <Input id="w-user" value={username} onChange={(e) => setUsername(e.target.value)} placeholder="@jane" autoComplete="off" />
+                <Input id="w-user" value={username} onChange={(e) => setUsername(e.target.value)} placeholder="@demo_brian" autoComplete="off" />
               </div>
             )}
 
@@ -408,42 +441,15 @@ export function WalletPage({ user, balance, balanceLoading, refreshBalance, refr
 
             {tab === "Deposit" && (
               <p className="text-xs text-muted-foreground">
-                A payment prompt goes to your registered number ({user.phone}). Enter your M-Pesa PIN to complete it. Up to {kes(DEPOSIT_MAX)} per deposit.
+                A payment prompt goes to your registered number ({user.phone}). Enter your M-Pesa PIN to complete it. Up to {kes(DEPOSIT_MAX)} per deposit, free.
               </p>
             )}
 
             {tab === "Withdraw" && (
-              <div className="space-y-1.5">
-                <p className="text-xs text-muted-foreground">
-                  Funds are sent to {user.phone}. Minimum {kes(WITHDRAW_MIN)}.
-                </p>
-                <Label htmlFor="w-otp">Verification code</Label>
-                <div className="flex gap-2">
-                  <Input
-                    id="w-otp"
-                    inputMode="numeric"
-                    autoComplete="one-time-code"
-                    maxLength={6}
-                    value={otp}
-                    onChange={(e) => setOtp(e.target.value.replace(/\D/g, ""))}
-                    placeholder="6-digit code"
-                    className="tracking-widest"
-                  />
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    className="shrink-0"
-                    onClick={sendCode}
-                    disabled={sendingCode || cooldown > 0}
-                  >
-                    {sendingCode ? "Sending..." : cooldown > 0 ? `Resend in ${clock(cooldown)}` : codeNote ? "Resend code" : "Send code"}
-                  </Button>
-                </div>
-                <p className="text-xs text-muted-foreground">
-                  {codeNote || "We'll email you a 6-digit code to confirm it's you."}
-                </p>
-              </div>
+              <p className="text-xs text-muted-foreground">Funds are sent to {user.phone}. Minimum {kes(WITHDRAW_MIN)}.</p>
             )}
+
+            {(tab === "Send" || tab === "Withdraw") && PinField}
 
             {error && (
               <p className="rounded-lg border border-destructive/30 bg-destructive/10 p-2.5 text-sm text-destructive">{error}</p>
@@ -452,10 +458,47 @@ export function WalletPage({ user, balance, balanceLoading, refreshBalance, refr
             <Button
               className="h-11 w-full"
               onClick={submit}
-              disabled={busy || (tab === "Withdraw" && otp.length !== 6)}
+              disabled={busy || ((tab === "Send" || tab === "Withdraw") && !pinOk)}
             >
               {busy ? "Processing..." : cta[tab]}
             </Button>
+
+            {tab === "Request" && (
+              <div className="space-y-3 border-t pt-4">
+                <h3 className="text-sm font-medium">Requests sent to you</h3>
+                {incoming.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">No one is asking you for money right now.</p>
+                ) : (
+                  incoming.map((r) => (
+                    <div key={r.id} className="space-y-3 rounded-xl border bg-background/40 p-3 text-sm">
+                      <div className="flex items-start justify-between gap-3">
+                        <div>
+                          <p className="font-medium">{r.from}</p>
+                          <p className="text-xs text-muted-foreground">{r.note ? `"${r.note}"` : "No note"}</p>
+                        </div>
+                        <p className="font-semibold">{kes(r.amount)}</p>
+                      </div>
+                      {payingId === r.id ? (
+                        <div className="space-y-2">
+                          {PinField}
+                          <div className="flex gap-2">
+                            <Button className="h-10 flex-1" disabled={busy || !pinOk} onClick={() => payRequest(r)}>
+                              {busy ? "Processing..." : `Pay ${kes(r.amount)} + fee`}
+                            </Button>
+                            <Button variant="secondary" className="h-10" onClick={() => { setPayingId(null); setPin(""); }}>Cancel</Button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="flex gap-2">
+                          <Button className="h-10 flex-1" disabled={busy} onClick={() => { setPayingId(r.id); setPin(""); setError(""); }}>Pay</Button>
+                          <Button variant="secondary" className="h-10 flex-1" disabled={busy} onClick={() => declineRequest(r)}>Decline</Button>
+                        </div>
+                      )}
+                    </div>
+                  ))
+                )}
+              </div>
+            )}
           </div>
         )}
       </Card>
