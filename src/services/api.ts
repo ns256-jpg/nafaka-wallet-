@@ -1,4 +1,4 @@
-const API = import.meta.env.VITE_API_URL || "http://localhost:5000/api";
+const API = "https://nafaka-api.onrender.com/api";
 
 const TOKEN_KEY = "nafaka_token";
 const DEVICE_KEY = "nafaka_device";
