@@ -7,6 +7,13 @@ import {
 import { Input, Button, Alert } from "../components/ui/index.tsx";
 import { errorCode } from "../services/api";
 
+interface LoginResponse {
+  token?: string;
+  requiresDeviceVerification?: boolean;
+  message?: string;
+  email?: string;
+}
+
 interface RegisterResponse {
   requiresVerification?: boolean;
   email?: string;
@@ -15,7 +22,11 @@ interface RegisterResponse {
 }
 
 interface AuthPageProps {
-  onLogin: (email: string, password: string) => Promise<void>;
+  onLogin: (
+    email: string,
+    password: string,
+    deviceCode?: string
+  ) => Promise<LoginResponse>;
   onRegister: (form: {
     fullName: string;
     email: string;
@@ -26,14 +37,15 @@ interface AuthPageProps {
   onVerifyEmail: (email: string, code: string) => Promise<void>;
   onResendVerification: (email: string) => Promise<void>;
 }
-
 export function AuthPage({
   onLogin,
   onRegister,
   onVerifyEmail,
   onResendVerification,
 }: AuthPageProps) {
-  const [mode, setMode] = useState<"login" | "register" | "verify" | "forgot">("login");
+const [mode, setMode] = useState<
+  "login" | "register" | "verify" | "device-verify" | "forgot"
+>("login");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [resending, setResending] = useState(false);
@@ -59,9 +71,24 @@ export function AuthPage({
     setLoading(true);
 
     try {
-      if (mode === "login") {
-        await onLogin(form.email, form.password);
-      } else if (mode === "register") {
+       if (mode === "login") {
+  const result = await onLogin(form.email, form.password);
+
+  if (result.requiresDeviceVerification) {
+    setVerificationEmail(form.email);
+    setVerificationCode("");
+    setMode("device-verify");
+    setSuccess(result.message || "Enter the code sent to your email to verify this device.");
+  }
+} else if (mode === "device-verify") {
+  if (!/^\d{6}$/.test(verificationCode)) {
+    setError("Enter the complete 6-digit device verification code.");
+    return;
+  }
+
+  await onLogin(form.email, form.password, verificationCode);
+
+} else if (mode === "register") {
         const result = await onRegister(form);
         const email = result.email || form.email;
 
@@ -91,20 +118,30 @@ export function AuthPage({
         setVerificationCode("");
         setSuccess("Email verified successfully. You can now sign in.");
       }
-   } catch (e: unknown) {
+} catch (e: unknown) {
+  const message = e instanceof Error ? e.message : "";
+
   if (mode === "login" && errorCode(e) === "EMAIL_NOT_VERIFIED") {
     setVerificationEmail(form.email);
     setVerificationCode("");
     setMode("verify");
     setError("");
-    setSuccess("Your email is not verified yet. Enter your verification code or request a new one below.");
+    setSuccess("Your email is not verified yet. Enter your verification code below.");
+  } else if (
+    mode === "login" &&
+    message.includes("before requesting another code")
+  ) {
+    setVerificationEmail(form.email);
+    setVerificationCode("");
+    setMode("device-verify");
+    setError("");
+    setSuccess("A verification code was recently requested. Enter the code sent to your email to verify this device.");
   } else {
-    setError(e instanceof Error ? e.message : "Something went wrong");
+    setError(message || "Something went wrong");
   }
 } finally {
   setLoading(false);
-}
-  };
+}  };
 
   const handleResend = async () => {
     setError("");
@@ -152,8 +189,8 @@ export function AuthPage({
         {/* Card */}
         <div className="bg-card rounded-3xl border border-border p-6 shadow-card">
           {/* Tabs */}
-          {mode !== "verify" && (
-            <div className="flex bg-surface rounded-xl p-1 mb-6">
+{mode !== "verify" && mode !== "device-verify" && (
+              <div className="flex bg-surface rounded-xl p-1 mb-6">
               {(["login", "register"] as const).map(m => (
                 <button
                   key={m}
@@ -200,13 +237,13 @@ export function AuthPage({
           </AnimatePresence>
 
           {/* Verification form */}
-          {mode === "verify" ? (
-            <div className="space-y-4">
+{(mode === "verify" || mode === "device-verify") ? (
+              <div className="space-y-4">
               <div className="text-center mb-5">
                 <Mail size={32} className="text-primary mx-auto mb-3" />
-                <h2 className="text-lg font-semibold text-white">
-                  Verify Your Email
-                </h2>
+<h2 className="text-lg font-semibold text-white">
+  {mode === "device-verify" ? "Verify This Device" : "Verify Your Email"}
+</h2>
                 <p className="text-sm text-muted mt-2">
                   Enter the 6-digit code sent to
                 </p>
@@ -232,18 +269,19 @@ export function AuthPage({
                 loading={loading}
                 className="mt-2"
               >
-                Verify Email
+                {mode === "device-verify" ? "Verify Device & Sign In" : "Verify Email"}
               </Button>
 
-              <button
-                type="button"
-                onClick={handleResend}
-                disabled={resending || loading}
-                className="w-full text-sm text-primary hover:text-primaryHover disabled:opacity-50 transition-colors"
-              >
-                {resending ? "Sending..." : "Resend verification code"}
-              </button>
-
+{mode === "verify" && (
+  <button
+    type="button"
+    onClick={handleResend}
+    disabled={resending || loading}
+    className="w-full text-sm text-primary hover:text-primaryHover disabled:opacity-50 transition-colors"
+  >
+    {resending ? "Sending..." : "Resend verification code"}
+  </button>
+)}
               <button
                 type="button"
                 onClick={() => {

@@ -206,10 +206,19 @@ function Inner() {
   };
 
   // The current sign-in screen calls these two. The new one (next step) calls handleSignedIn.
-  const handleLogin = async (email: string, password: string) => {
-    const data = await authAPI.login(email, password);
+const handleLogin = async (
+  email: string,
+  password: string,
+  deviceCode?: string
+) => {
+  const data = await authAPI.login(email, password, deviceCode);
+
+  if (data.token) {
     handleSignedIn(data);
-  };
+  }
+
+  return data;
+};
   const handleRegister = async (form: {
   fullName: string;
   email: string;
