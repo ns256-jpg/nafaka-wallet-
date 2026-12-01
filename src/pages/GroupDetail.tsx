@@ -198,6 +198,11 @@ export function GroupDetailPage({
       setLoanError("Enter an amount of at least KES 1.");
       return;
     }
+    const months = Number(loanMonths);
+    if (!Number.isInteger(months) || months < 1 || months > 12) {
+      setLoanError("Choose a repayment period between 1 and 12 months.");
+      return;
+    }
 
     setBusy("loan");
 
@@ -206,7 +211,7 @@ export function GroupDetailPage({
         groupId,
         Number(loanAmount),
         loanReason.trim() || undefined,
-        Number(loanMonths) || 3
+        months
       );
 
       setLoanOpen(false);
@@ -238,6 +243,7 @@ export function GroupDetailPage({
         await loansAPI.approve(pinAction.loan.id, pin, newKey());
       } else if (pinAction.kind === "repay") {
         await loansAPI.repay(pinAction.loan.id, Number(pinAction.amount), pin, newKey());
+        setRepayAmount("");
       } else if (pinAction.kind === "payout") {
         await groupsAPI.approvePayout(groupId, pinAction.payout.id, pin, newKey());
       }
@@ -899,13 +905,14 @@ export function GroupDetailPage({
                       <p className="mt-1 text-xs text-muted-foreground">
                         {Number(l.interestRate ?? group.interestRate)}% interest · Repay {kes(l.totalRepayable ?? (Number(l.amount) * (1 + Number(l.interestRate ?? group.interestRate) / 100)))}
                         {l.repaymentMonths ? ` · ${l.repaymentMonths} months` : ""}
+                        {l.repaymentDeadline ? ` · Deadline: ${shortDate(l.repaymentDeadline)}` : ""}
                       </p>
                     </div>
 
                     <span
-                      className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${statusStyle(l.status)}`}
+                      className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${l.overdue ? "bg-destructive/15 text-destructive" : statusStyle(l.status)}`}
                     >
-                      {l.status}
+                      {l.overdue ? "OVERDUE" : l.status}
                     </span>
                   </div>
 
@@ -916,19 +923,6 @@ export function GroupDetailPage({
                       <p className="mt-1.5 text-xs text-muted-foreground">
                         {kes(paid)} repaid of {kes(total)}
                       </p>
-                    </div>
-                  )}
-
-                  {(l.repayments || []).length > 0 && (
-                    <div className="mt-3 space-y-1 border-t pt-3">
-                      <p className="text-xs font-medium text-muted-foreground">Repayment schedule</p>
-                      {l.repayments.map((r: any) => (
-                        <div key={r.id} className="flex justify-between gap-3 text-xs">
-                          <span className="text-muted-foreground">{shortDate(r.dueDate)}</span>
-                          <span>{kes(r.amount)}</span>
-                          <span className={r.status === "PAID" ? "text-chart-3" : "text-muted-foreground"}>{r.status}</span>
-                        </div>
-                      ))}
                     </div>
                   )}
 
@@ -1012,34 +1006,20 @@ export function GroupDetailPage({
                     </div>
                   )}
 
-                  {(l.repayments || []).length > 0 && (
+                  {(l.repayments || []).some((r: any) => r.status === "PAID") && (
                     <div className="mt-3 border-t pt-3">
                       <p className="mb-1.5 text-xs font-medium text-muted-foreground">
-                        Repayment schedule
+                        Repayment history
                       </p>
-
                       <div className="space-y-1">
-                        {l.repayments.map((r: any) => (
-                          <div
-                            key={r.id}
-                            className="flex items-center justify-between text-xs"
-                          >
+                        {l.repayments.filter((r: any) => r.status === "PAID").map((r: any) => (
+                          <div key={r.id} className="flex items-center justify-between text-xs">
                             <span className="flex items-center gap-1 text-muted-foreground">
                               <Clock size={12} />
-                              {shortDate(r.dueDate)}
+                              {shortDate(r.paidDate || r.dueDate)}
                             </span>
-
                             <span>{kes(r.amount)}</span>
-
-                            <span
-                              className={
-                                r.status === "PAID"
-                                  ? "text-chart-3"
-                                  : "text-muted-foreground"
-                              }
-                            >
-                              {r.status}
-                            </span>
+                            <span className="text-chart-3">Paid</span>
                           </div>
                         ))}
                       </div>
@@ -1214,13 +1194,14 @@ export function GroupDetailPage({
 
               <div className="space-y-1.5">
                 <Label htmlFor="l-mo">
-                  Repay over (months)
+                  Repay within (months, up to 1 year)
                 </Label>
 
                 <Input
                   id="l-mo"
                   type="number"
                   min={1}
+                  max={12}
                   value={loanMonths}
                   onChange={(e) =>
                     setLoanMonths(e.target.value)
