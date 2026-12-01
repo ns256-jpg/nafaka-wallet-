@@ -4,7 +4,7 @@ import { Bell, ArrowLeftRight, Users, HandCoins, Receipt, CheckCheck } from "luc
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { notificationsAPI, apiFetch } from "@/services/api";
+import { notificationsAPI, apiFetch, splitsAPI } from "@/services/api";
 import type { User, Notification } from "@/types";
 
 interface Props {
@@ -49,6 +49,8 @@ export function NotificationsPage({ navigate, openGroup, refreshUnread }: Props)
   const [items, setItems] = useState<Notification[]>([]);
   const [filter, setFilter] = useState<Filter>("All");
   const [marking, setMarking] = useState(false);
+  const [settling, setSettling] = useState<string | null>(null);
+  const [settleError, setSettleError] = useState("");
 
   const load = useCallback(async () => {
     try {
@@ -92,6 +94,24 @@ export function NotificationsPage({ navigate, openGroup, refreshUnread }: Props)
     else if (link.startsWith("/loans")) navigate("Loans");
     else if (link.startsWith("/vault")) navigate("Vault");
     else if (link.startsWith("/wallet")) navigate("Wallet");
+  };
+
+  const settleFromNotification = async (n: Notification) => {
+    const actionable = n as Notification & { entityType?: string; entityId?: string | null };
+    if (actionable.entityType !== "BILL_SPLIT" || !actionable.entityId) return;
+    setSettleError("");
+    setSettling(n.id);
+    try {
+      await splitsAPI.pay(actionable.entityId);
+      setItems((prev) => prev.map((x) => x.id === n.id
+        ? { ...x, isRead: true, message: `You settled your share for this shared expense.`, entityId: null }
+        : x));
+      refreshUnread();
+    } catch (e: any) {
+      setSettleError(e.message || "Could not settle this shared expense");
+    } finally {
+      setSettling(null);
+    }
   };
 
   const open = async (n: Notification) => {
@@ -172,22 +192,26 @@ export function NotificationsPage({ navigate, openGroup, refreshUnread }: Props)
                 {g.items.map((n) => {
                   const Icon = iconFor(n.type);
                   return (
-                    <button
-                      key={n.id}
-                      onClick={() => open(n)}
-                      className="flex w-full items-start gap-3 px-4 py-3.5 text-left transition hover:bg-accent/50"
-                    >
+                    <div key={n.id} className="flex items-start gap-3 px-4 py-3.5 transition hover:bg-accent/30">
                       <span className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground">
                         <Icon size={16} />
                       </span>
-                      <span className="min-w-0 flex-1">
-                        <span className={`block text-sm leading-snug ${n.isRead ? "text-muted-foreground" : "font-medium"}`}>
-                          {cleanMessage(n.message)}
-                        </span>
-                        <span className="mt-1 block text-xs text-muted-foreground">{timeOf(n.createdAt)}</span>
-                      </span>
+                      <div className="min-w-0 flex-1">
+                        <button onClick={() => open(n)} className="block w-full text-left">
+                          <span className={`block text-sm leading-snug ${n.isRead ? "text-muted-foreground" : "font-medium"}`}>
+                            {cleanMessage(n.message)}
+                          </span>
+                          <span className="mt-1 block text-xs text-muted-foreground">{timeOf(n.createdAt)}</span>
+                        </button>
+                        {(n as Notification & { entityType?: string; entityId?: string | null }).entityType === "BILL_SPLIT" &&
+                          (n as Notification & { entityId?: string | null }).entityId && (
+                          <Button size="sm" className="mt-2 h-8" disabled={settling === n.id} onClick={() => settleFromNotification(n)}>
+                            {settling === n.id ? "Settling…" : "Settle my share"}
+                          </Button>
+                        )}
+                      </div>
                       {!n.isRead && <span className="mt-2 h-2 w-2 shrink-0 rounded-full bg-primary" aria-label="Unread" />}
-                    </button>
+                    </div>
                   );
                 })}
               </Card>
