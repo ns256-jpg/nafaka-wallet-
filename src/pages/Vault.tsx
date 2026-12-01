@@ -31,6 +31,7 @@ export function VaultPage({ balance, refreshBalance, refreshUnread }: Props) {
   const [vaultBalance, setVaultBalance] = useState(0);
   const [goal, setGoal] = useState<number | null>(null);
   const [goalName, setGoalName] = useState("");
+  const [history, setHistory] = useState<any[]>([]);
 
   const [mode, setMode] = useState<Mode>(null);
   const [amount, setAmount] = useState("");
@@ -45,6 +46,7 @@ export function VaultPage({ balance, refreshBalance, refreshUnread }: Props) {
       setVaultBalance(Number(v?.balance || 0));
       setGoal(v?.goal ? Number(v.goal) : null);
       setGoalName(v?.goalName || "");
+      setHistory(Array.isArray(v?.history) ? v.history : []);
       setError("");
     } catch (e: any) {
       setError(e.message || "Could not load your vault");
@@ -174,6 +176,32 @@ export function VaultPage({ balance, refreshBalance, refreshUnread }: Props) {
             <Pencil size={13} />{goal ? "Edit" : "Set goal"}
           </Button>
         </div>
+      </Card>
+
+      <Card className="p-5">
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="font-semibold">Vault activity</h2>
+          <span className="text-xs text-muted-foreground">Latest 30</span>
+        </div>
+        {loading ? (
+          <Skeleton className="h-12 w-full" />
+        ) : history.length === 0 ? (
+          <p className="py-4 text-sm text-muted-foreground">Your deposits and withdrawals will appear here.</p>
+        ) : (
+          <div className="divide-y divide-border">
+            {history.map((item) => (
+              <div key={item.id} className="flex items-center justify-between gap-3 py-3">
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-medium">{item.type === "VAULT_DEPOSIT" ? "Added to vault" : "Moved to wallet"}</p>
+                  <p className="text-xs text-muted-foreground">{item.createdAt ? new Date(item.createdAt).toLocaleString("en-KE") : item.description}</p>
+                </div>
+                <span className={item.type === "VAULT_DEPOSIT" ? "shrink-0 text-sm font-semibold text-primary" : "shrink-0 text-sm font-semibold"}>
+                  {item.type === "VAULT_DEPOSIT" ? "+" : "−"}{kes(item.amount)}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
       </Card>
 
       <Dialog open={mode !== null} onOpenChange={(o) => { if (!o) setMode(null); }}>
