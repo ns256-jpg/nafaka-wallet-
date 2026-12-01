@@ -95,21 +95,21 @@ function Overview() {
             <Stat label="Revenue today" value={kes(d.revenue.today)} hint="Fees on successful transactions" />
             <Stat label="Revenue this month" value={kes(d.revenue.thisMonth)} />
             <Stat label="Revenue all time" value={kes(d.revenue.allTime)} />
-            <Stat label="Volume today" value={kes(d.volume.today)} hint={`${d.movements.today} movements`} />
-            <Stat label="Volume this month" value={kes(d.volume.thisMonth)} hint={`${d.movements.thisMonth} movements`} />
-            <Stat label="Volume all time" value={kes(d.volume.allTime)} hint="Each movement counted once" />
+            <Stat label="Volume today" value={kes(d.volume.today.amount)} hint={`${d.volume.today.movements} movements`} />
+            <Stat label="Volume this month" value={kes(d.volume.thisMonth.amount)} hint={`${d.volume.thisMonth.movements} movements`} />
+            <Stat label="Volume all time" value={kes(d.volume.allTime.amount)} hint="Each movement counted once" />
           </div>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <Stat label="Users" value={String(d.users.total)} hint={`${d.users.ACTIVE} active, ${d.users.FROZEN} frozen`} />
-            <Stat label="Open flags" value={String(d.flaggedCount)} hint={`Threshold ${kes(d.flagThreshold)}`} />
-            <Stat label="Open support" value={String(d.openSupport)} />
-            <Stat label="Pending M-Pesa" value={String(d.pendingMpesa)} />
+            <Stat label="Users" value={String(d.users.total)} hint={`${d.users.active} active, ${d.users.frozen} frozen`} />
+            <Stat label="Open flags" value={String(d.flags.open)} hint={`Threshold ${kes(d.flags.threshold)}`} />
+            <Stat label="Open support" value={String(d.attention.openSupportRequests)} />
+            <Stat label="Pending M-Pesa" value={String(d.attention.stuckPayments)} />
           </div>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <Stat label="In wallets" value={kes(d.holdings.wallets)} />
-            <Stat label="In vaults" value={kes(d.holdings.vaults)} />
-            <Stat label="In group pots" value={kes(d.holdings.groupPools)} />
-            <Stat label="In loan funds" value={kes(d.holdings.groupLoanFunds)} />
+            <Stat label="In wallets" value={kes(d.money.walletBalances)} />
+            <Stat label="In vaults" value={kes(d.money.vaultBalances)} />
+            <Stat label="In group pots" value={kes(d.money.rotationPots)} />
+            <Stat label="In loan funds" value={kes(d.money.loanFunds)} />
           </div>
           <Card className="p-4">
             <h3 className="mb-2 text-sm font-medium">Latest transactions</h3>
@@ -117,7 +117,7 @@ function Overview() {
               head={["When", "Who", "Type", "Amount", "Fee", "Status"]}
               empty="No transactions yet."
               // eslint-disable-next-line @typescript-eslint/no-explicit-any
-              rows={d.recentTransactions.map((t: any) => [when(t.createdAt), `@${t.user.username}`, t.type.replace(/_/g, " "), kes(t.amount), kes(t.fee), <Pill key={t.id} text={t.status} bad={t.status === "FAILED"} />])}
+              rows={d.recentTransactions.map((t: any) => [when(t.createdAt), `@${t.user}`, t.type.replace(/_/g, " "), kes(t.amount), kes(t.fee), <Pill key={t.id} text={t.status} bad={t.status === "FAILED"} />])}
             />
           </Card>
         </div>
