@@ -281,9 +281,8 @@ export const scheduledAPI = {
   getAll: () => apiFetch("/scheduled"),
   create: (
     data: { recipientUsername: string; amount: number; frequency: string; startDate: string; categoryId?: string },
-    auth?: PaymentAuth | string,
     key?: string
-  ) => apiFetch("/scheduled", { method: "POST", body: { ...data, ...withAuth(auth) }, key }),
+  ) => apiFetch("/scheduled", { method: "POST", body: data, key }),
   toggle: (id: string) => apiFetch(`/scheduled/${id}/toggle`, { method: "PATCH" }),
   delete: (id: string) => apiFetch(`/scheduled/${id}`, { method: "DELETE" }),
 };
@@ -293,7 +292,7 @@ export const splitsAPI = {
   getOne: (id: string) => apiFetch(`/splits/${id}`),
   create: (data: { description: string; totalAmount: number; participantUsernames: string[] }, key?: string) =>
     apiFetch("/splits", { method: "POST", body: data, key }),
-  pay: (id: string, auth?: PaymentAuth | string, key?: string) => apiFetch(`/splits/${id}/pay`, { method: "POST", body: withAuth(auth), key }),
+  pay: (id: string, key?: string) => apiFetch(`/splits/${id}/pay`, { method: "POST", body: {}, key }),
   cancel: (id: string) => apiFetch(`/splits/${id}`, { method: "DELETE" }),
 };
 
