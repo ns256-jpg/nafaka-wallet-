@@ -531,6 +531,59 @@ export function GroupDetailPage({
           </Card>
 
           <Card className="p-5">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <h2 className="font-medium">Rotation payouts</h2>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Payout requests are available from the 1st to the 7th and require the correct approver.
+                </p>
+              </div>
+              {isAdmin && (
+                <Button
+                  size="sm"
+                  disabled={!!busy || !nextRecipient}
+                  onClick={() => {
+                    const raw = window.prompt(`Enter the gross simulated payout amount for ${nextRecipientName || "the next member"} (KES):`);
+                    if (raw === null) return;
+                    const amount = Number(raw);
+                    if (!Number.isFinite(amount) || amount <= 0) {
+                      setError("Enter a valid payout amount.");
+                      return;
+                    }
+                    run("payout-request", () => groupsAPI.requestPayout(group.id, amount, newKey()));
+                  }}
+                >
+                  Request payout
+                </Button>
+              )}
+            </div>
+            {(group.payouts || []).length === 0 ? (
+              <p className="py-4 text-sm text-muted-foreground">No payout requests yet.</p>
+            ) : (
+              <div className="mt-3 divide-y divide-border">
+                {(group.payouts || []).slice(0, 8).map((p: any) => (
+                  <div key={p.id} className="flex items-center justify-between gap-3 py-3">
+                    <div>
+                      <p className="text-sm font-medium">{p.recipient} · {kes(p.amount)}</p>
+                      <p className="text-xs text-muted-foreground">Cycle {p.rotationCycle} · {p.status}</p>
+                    </div>
+                    {p.status === "PENDING" && (isAdmin || group.isCoApprover) && (
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        disabled={!!busy}
+                        onClick={() => run(`payout-approve-${p.id}`, () => groupsAPI.approvePayout(group.id, p.id, newKey()))}
+                      >
+                        Approve
+                      </Button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </Card>
+
+          <Card className="p-5">
             <h2 className="mb-3 flex items-center gap-2 font-medium">
               <Receipt size={16} className="text-primary" />
               Recent contributions
