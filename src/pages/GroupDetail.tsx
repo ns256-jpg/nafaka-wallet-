@@ -558,6 +558,32 @@ export function GroupDetailPage({
             </Card>
           </div>
 
+          <Card className="p-5">
+            <h2 className="font-medium">My contribution position</h2>
+            {(() => {
+              const mine = contributions.filter((entry: any) => entry.userId === user.id || entry.memberUsername === user.username);
+              const myMember = members.find((m: any) => m.userId === user.id);
+              const applied = mine.reduce((sum: number, entry: any) => sum + Number(entry.amount || 0), 0);
+              return (
+                <>
+                  <div className="mt-3 grid gap-3 sm:grid-cols-3">
+                    <div className="rounded-lg bg-muted/50 p-3"><p className="text-xs text-muted-foreground">Recorded contributions</p><p className="mt-1 text-lg font-semibold">{kes(applied)}</p></div>
+                    <div className="rounded-lg bg-muted/50 p-3"><p className="text-xs text-muted-foreground">Available credit</p><p className="mt-1 text-lg font-semibold">{kes(myMember?.contributionCredit)}</p></div>
+                    <div className="rounded-lg bg-muted/50 p-3"><p className="text-xs text-muted-foreground">Outstanding arrears</p><p className="mt-1 text-lg font-semibold">{kes(myMember?.contributionArrears)}</p></div>
+                  </div>
+                  <div className="mt-3 space-y-2">
+                    {mine.length === 0 ? <p className="text-xs text-muted-foreground">Your contribution entries will appear here.</p> : mine.map((entry: any) => (
+                      <div key={entry.id} className="flex items-center justify-between gap-3 border-t pt-2 text-sm">
+                        <div><p className="font-medium">{shortDate(entry.periodDate)} obligation</p><p className="text-xs text-muted-foreground">Applied: {kes(entry.amount)} · Due: {kes(entry.dueAmount)}</p></div>
+                        <span className={`text-xs font-medium ${entry.status === "PAID" ? "text-chart-3" : "text-destructive"}`}>{entry.status}</span>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              );
+            })()}
+          </Card>
+
           <Card className="p-4">
             <div className="flex items-center justify-between gap-3 text-sm">
               <span className="text-muted-foreground">Contribution allocation</span>
@@ -745,6 +771,9 @@ export function GroupDetailPage({
                           </p>
                         )}
 
+                        <p className="text-xs text-muted-foreground">
+                          Contributions: {kes(m.totalPaid)} · Credit: {kes(m.contributionCredit)} · Arrears: {kes(m.contributionArrears)}
+                        </p>
                         <p className="text-xs text-muted-foreground">
                           Payout position{" "}
                           {Number(m.rotationOrder ?? 0) + 1}
