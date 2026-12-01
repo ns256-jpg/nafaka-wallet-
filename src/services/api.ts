@@ -328,7 +328,8 @@ export const groupsAPI = {
   contribute: (id: string, amount: number, auth?: PaymentAuth | string, key?: string) =>
     apiFetch(`/groups/${id}/contributions`, { method: "POST", body: { amount, ...withAuth(auth) }, key }),
   requestPayout: (id: string, amount: number, key?: string) => apiFetch(`/groups/${id}/payouts`, { method: "POST", body: { amount }, key }),
-  approvePayout: (id: string, payoutId: string, key?: string) => apiFetch(`/groups/${id}/payouts/${payoutId}/approve`, { method: "POST", key }),
+  approvePayout: (id: string, payoutId: string, auth?: PaymentAuth | string, key?: string) =>
+    apiFetch(`/groups/${id}/payouts/${payoutId}/approve`, { method: "POST", body: withAuth(auth), key }),
   getAnalytics: (id: string) => apiFetch(`/groups/${id}/analytics`),
 };
 
