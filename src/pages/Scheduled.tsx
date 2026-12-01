@@ -214,6 +214,12 @@ export function ScheduledPage(_props: Props) {
                     <p className="text-xs text-muted-foreground">
                       {p.isActive ? `Next: ${shortDate(p.nextRunDate)}` : "Paused"}
                     </p>
+                    {p.lastRunAt && (
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        Last run: {shortDate(p.lastRunAt)} · {p.lastRunStatus === "PAID" ? "Paid" : p.lastRunStatus === "PAUSED" ? "Paused after skips" : "Skipped"}
+                        {p.lastRunNote ? ` — ${p.lastRunNote}` : ""}
+                      </p>
+                    )}
                   </div>
                   <div className="flex gap-1.5">
                     <Button
