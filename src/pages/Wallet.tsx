@@ -66,7 +66,7 @@ const HEADLINE: Record<TabId, string> = {
   Deposit: "Deposit received",
   Send: "Money sent",
   Request: "Request sent",
-  Withdraw: "Withdrawal in progress",
+  Withdraw: "Withdrawal completed",
 };
 
 const formatWhen = (d: Date) =>
@@ -193,9 +193,9 @@ export function WalletPage({ user, balance, balanceLoading, refreshBalance, refr
     setBusy(true);
     try {
       if (tab === "Deposit") {
-        const res: any = await walletAPI.deposit(amt);
-        setWaiting({ id: res.transactionId, amount: amt, startedAt: Date.now(), timedOut: false });
-        setAmount("");
+        const res: any = await walletAPI.deposit(amt, getKey());
+        if (res.status !== "SUCCESS") throw new Error(res.message || "Simulated deposit was not completed.");
+        finish({ kind: "Deposit", amount: amt, fee: 0, at: new Date(), reference: res.referenceCode });
       } else if (tab === "Send") {
         const res: any = await walletAPI.send(cleanUser, amt, note.trim() || undefined, pin, { key: getKey() });
         finish({ kind: "Send", amount: amt, fee: res.fee ?? sendFee, who: res.recipient || `@${cleanUser}`, reference: res.referenceCode, at: new Date() });
@@ -244,13 +244,13 @@ export function WalletPage({ user, balance, balanceLoading, refreshBalance, refr
   };
 
   const labels: Record<TabId, string> = {
-    Deposit: "Deposit from M-Pesa",
+    Deposit: "Add simulated money",
     Send: "Send money",
     Request: "Request money",
-    Withdraw: "Withdraw to M-Pesa",
+    Withdraw: "Withdraw simulated money",
   };
   const cta: Record<TabId, string> = {
-    Deposit: "Continue to M-Pesa",
+    Deposit: "Add money",
     Send: "Send money",
     Request: "Send request",
     Withdraw: "Withdraw",
@@ -259,8 +259,8 @@ export function WalletPage({ user, balance, balanceLoading, refreshBalance, refr
   const subline = (r: Receipt) => {
     if (r.kind === "Send") return `to ${r.who}`;
     if (r.kind === "Request") return `requested from ${r.who}`;
-    if (r.kind === "Withdraw") return "to your M-Pesa";
-    return "from M-Pesa";
+    if (r.kind === "Withdraw") return "from your simulated wallet";
+    return "to your simulated wallet";
   };
 
   const showFees = receipt && (receipt.kind === "Send" || receipt.kind === "Withdraw");
@@ -373,13 +373,13 @@ export function WalletPage({ user, balance, balanceLoading, refreshBalance, refr
               )}
               <div className="flex justify-between"><span className="text-muted-foreground">Date</span><span>{formatWhen(receipt.at)}</span></div>
               {receipt.kind === "Withdraw" && (
-                <div className="flex justify-between"><span className="text-muted-foreground">Status</span><span className="text-chart-4">Processing</span></div>
+                <div className="flex justify-between"><span className="text-muted-foreground">Status</span><span className="text-chart-3">Completed · Simulation</span></div>
               )}
             </div>
 
             {receipt.kind === "Withdraw" && (
               <p className="mt-3 text-xs text-muted-foreground">
-                The money is sent to {user.phone}. If it can't be sent, the full amount including the fee returns to your wallet.
+                No real money is sent. The simulated balance is reduced immediately.
               </p>
             )}
 
@@ -441,12 +441,12 @@ export function WalletPage({ user, balance, balanceLoading, refreshBalance, refr
 
             {tab === "Deposit" && (
               <p className="text-xs text-muted-foreground">
-                A payment prompt goes to your registered number ({user.phone}). Enter your M-Pesa PIN to complete it. Up to {kes(DEPOSIT_MAX)} per deposit, free.
+                This adds simulated funds instantly. No M-Pesa prompt or real payment is made. Maximum {kes(DEPOSIT_MAX)} per deposit.
               </p>
             )}
 
             {tab === "Withdraw" && (
-              <p className="text-xs text-muted-foreground">Funds are sent to {user.phone}. Minimum {kes(WITHDRAW_MIN)}.</p>
+              <p className="text-xs text-muted-foreground">This deducts simulated funds only. No M-Pesa transfer is made. Minimum {kes(WITHDRAW_MIN)}.</p>
             )}
 
             {(tab === "Send" || tab === "Withdraw") && PinField}
