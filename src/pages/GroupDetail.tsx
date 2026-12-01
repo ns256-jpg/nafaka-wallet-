@@ -921,7 +921,7 @@ export function GroupDetailPage({
                       <Progress value={pct} />
 
                       <p className="mt-1.5 text-xs text-muted-foreground">
-                        {kes(paid)} repaid of {kes(total)}
+                        {kes(paid)} repaid of {kes(total)} · Balance: {kes(Math.max(total - paid, 0))}
                       </p>
                     </div>
                   )}
