@@ -99,7 +99,7 @@ export function NotificationsPage({ navigate, openGroup, refreshUnread }: Props)
 
   const settleFromNotification = async (n: Notification) => {
     const actionable = n as Notification & { entityType?: string; entityId?: string | null };
-    if (actionable.entityType !== "BILL_SPLIT" || !actionable.entityId) return;
+    if (actionable.entityType !== "BILL_SPLIT" || !actionable.entityId || !n.message.toLowerCase().includes("added you to a shared expense")) return;
     setSettleError("");
     setSettling(n.id);
     try {
