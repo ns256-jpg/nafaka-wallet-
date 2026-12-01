@@ -43,6 +43,7 @@ interface Receipt {
   who?: string;
   reference?: string;
   at: Date;
+  isDemo?: boolean;
 }
 
 interface Waiting {
@@ -82,6 +83,7 @@ export function WalletPage({ user, balance, balanceLoading, refreshBalance, refr
   const [note, setNote] = useState("");
   const [pin, setPin] = useState("");
   const [busy, setBusy] = useState(false);
+  const [depositProcessing, setDepositProcessing] = useState(false);
   const [error, setError] = useState("");
   const [receipt, setReceipt] = useState<Receipt | null>(null);
   const [waiting, setWaiting] = useState<Waiting | null>(null);
@@ -112,6 +114,7 @@ export function WalletPage({ user, balance, balanceLoading, refreshBalance, refr
     setTab(t);
     setError("");
     setReceipt(null);
+    setDepositProcessing(false);
     setPin("");
     setPayingId(null);
     resetKey();
@@ -193,9 +196,14 @@ export function WalletPage({ user, balance, balanceLoading, refreshBalance, refr
     setBusy(true);
     try {
       if (tab === "Deposit") {
+        // This deployment uses a demo wallet credit, not a Safaricom STK Push.
+        setDepositProcessing(true);
+        await new Promise((resolve) => window.setTimeout(resolve, 2200));
         const res: any = await walletAPI.deposit(amt, getKey());
         if (res.status !== "SUCCESS") throw new Error(res.message || "Deposit was not completed.");
-        finish({ kind: "Deposit", amount: amt, fee: 0, at: new Date(), reference: res.referenceCode });
+        if (res.mode !== "SIMULATION") throw new Error("We couldn't verify the deposit type. Please contact support before retrying.");
+        finish({ kind: "Deposit", amount: amt, fee: 0, at: new Date(), reference: res.referenceCode, isDemo: true });
+        setDepositProcessing(false);
       } else if (tab === "Send") {
         const res: any = await walletAPI.send(cleanUser, amt, note.trim() || undefined, pin, { key: getKey() });
         finish({ kind: "Send", amount: amt, fee: res.fee ?? sendFee, who: res.recipient || `@${cleanUser}`, reference: res.referenceCode, at: new Date() });
@@ -207,6 +215,7 @@ export function WalletPage({ user, balance, balanceLoading, refreshBalance, refr
         finish({ kind: "Withdraw", amount: amt, fee: res.fee ?? withdrawFee, reference: res.referenceCode, at: new Date() });
       }
     } catch (e) {
+      setDepositProcessing(false);
       handleFail(e);
     } finally {
       setBusy(false);
@@ -317,7 +326,21 @@ export function WalletPage({ user, balance, balanceLoading, refreshBalance, refr
       </div>
 
       <Card className="p-5">
-        {waiting ? (
+        {depositProcessing ? (
+          <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="flex flex-col items-center py-5 text-center">
+            <span className="grid h-14 w-14 place-items-center rounded-full bg-primary/15 text-primary">
+              <Loader2 size={26} className="animate-spin" />
+            </span>
+            <h2 className="mt-4 text-lg font-semibold tracking-tight">Processing demo deposit</h2>
+            <p className="mt-1 text-4xl font-semibold tracking-tight">{kes(amt)}</p>
+            <p className="mt-2 max-w-sm text-sm text-muted-foreground">
+              Updating your NAFAKA demo balance. This is not an M-Pesa payment.
+            </p>
+            <div className="mt-4 w-full rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-left text-xs text-muted-foreground">
+              <strong className="text-foreground">Demo only:</strong> No STK push has been sent, and you will not be asked for your M-Pesa PIN. No real money is being transferred.
+            </div>
+          </motion.div>
+        ) : waiting ? (
           <motion.div initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} className="flex flex-col items-center py-4 text-center">
             {waiting.timedOut ? (
               <>
@@ -357,7 +380,7 @@ export function WalletPage({ user, balance, balanceLoading, refreshBalance, refr
               <Check size={28} strokeWidth={3} />
             </motion.span>
 
-            <p className="mt-4 text-sm text-muted-foreground">{HEADLINE[receipt.kind]}</p>
+            <p className="mt-4 text-sm text-muted-foreground">{receipt.isDemo ? "Demo deposit added" : HEADLINE[receipt.kind]}</p>
             <p className="mt-1 text-4xl font-semibold tracking-tight">{kes(receipt.amount)}</p>
             <p className="mt-1 text-sm text-muted-foreground">{subline(receipt)}</p>
 
@@ -368,11 +391,20 @@ export function WalletPage({ user, balance, balanceLoading, refreshBalance, refr
                   <div className="flex justify-between"><span className="text-muted-foreground">Total deducted</span><span className="font-medium">{kes(receipt.amount + receipt.fee)}</span></div>
                 </>
               )}
+              {receipt.isDemo && (
+                <div className="flex justify-between"><span className="text-muted-foreground">Transaction type</span><span className="font-medium">Demo only</span></div>
+              )}
               {receipt.reference && (
                 <div className="flex justify-between"><span className="text-muted-foreground">Reference</span><span className="font-mono text-xs">{receipt.reference}</span></div>
               )}
               <div className="flex justify-between"><span className="text-muted-foreground">Date</span><span>{formatWhen(receipt.at)}</span></div>
-              {receipt.kind === "Withdraw" && (
+              {receipt.isDemo && (
+              <p className="mt-3 w-full rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-left text-xs text-muted-foreground">
+                Demo transaction only. No M-Pesa payment was made and no real funds were received. This amount was added to the demo wallet balance.
+              </p>
+            )}
+
+            {receipt.kind === "Withdraw" && (
                 <div className="flex justify-between"><span className="text-muted-foreground">Status</span><span className="text-chart-3">Completed</span></div>
               )}
             </div>
@@ -440,9 +472,10 @@ export function WalletPage({ user, balance, balanceLoading, refreshBalance, refr
             )}
 
             {tab === "Deposit" && (
-              <p className="text-xs text-muted-foreground">
-                Add funds to your NAFAKA balance. Maximum {kes(DEPOSIT_MAX)} per deposit.
-              </p>
+              <div className="space-y-2 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-xs text-muted-foreground">
+                <p>Add funds to your NAFAKA demo balance. Maximum {kes(DEPOSIT_MAX)} per deposit.</p>
+                <p><strong className="text-foreground">Demo only:</strong> This does not send an M-Pesa STK push, request your M-Pesa PIN or transfer real money.</p>
+              </div>
             )}
 
             {tab === "Withdraw" && (
