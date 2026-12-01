@@ -31,8 +31,8 @@ const titleCase = (s: string) =>
 
 const typeLabel = (t: Transaction) => {
   switch (t.type?.toUpperCase()) {
-    case "DEPOSIT": return "M-Pesa deposit";
-    case "WITHDRAWAL": return "M-Pesa withdrawal";
+    case "DEPOSIT": return "Wallet deposit";
+    case "WITHDRAWAL": return "Wallet withdrawal";
     case "SEND": return t.counterparty ? `Sent to ${t.counterparty}` : "Money sent";
     case "RECEIVE": return t.counterparty ? `Received from ${t.counterparty}` : "Money received";
     default: return t.description || titleCase(t.type || "Transaction");
