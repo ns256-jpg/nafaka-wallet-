@@ -234,6 +234,8 @@ export function GroupDetailPage({
         await loansAPI.approve(pinAction.loan.id, pin, newKey());
       } else if (pinAction.kind === "repay") {
         await loansAPI.repay(pinAction.loan.id, 1, pin, newKey());
+      } else if (pinAction.kind === "payout") {
+        await groupsAPI.approvePayout(groupId, pinAction.payout.id, pin, newKey());
       }
 
       setPinAction(null);
@@ -572,7 +574,10 @@ export function GroupDetailPage({
                         size="sm"
                         variant="secondary"
                         disabled={!!busy}
-                        onClick={() => run(`payout-approve-${p.id}`, () => groupsAPI.approvePayout(group.id, p.id, newKey()))}
+                        onClick={() => {
+                          setPinError("");
+                          setPinAction({ kind: "payout", payout: p });
+                        }}
                       >
                         Approve
                       </Button>
@@ -1016,21 +1021,27 @@ export function GroupDetailPage({
             ? "Confirm group contribution"
             : pinAction?.kind === "approve"
               ? "Confirm loan approval"
-              : "Confirm loan repayment"
+              : pinAction?.kind === "payout"
+                ? "Confirm group payout approval"
+                : "Confirm loan repayment"
         }
         rows={
           pinAction?.kind === "contribution"
             ? [{ label: "Group", value: group.name }, { label: "Amount", value: kes(contributionAmount) }]
             : pinAction?.loan
               ? [{ label: "Group", value: group.name }, { label: "Loan", value: kes(pinAction.loan.amount) }]
-              : []
+              : pinAction?.payout
+                ? [{ label: "Group", value: group.name }, { label: "Payout", value: kes(pinAction.payout.amount) }, { label: "Recipient", value: pinAction.payout.recipient }]
+                : []
         }
         confirmLabel={
           pinAction?.kind === "contribution"
             ? "Pay contribution"
             : pinAction?.kind === "approve"
               ? "Approve loan"
-              : "Pay instalment"
+              : pinAction?.kind === "payout"
+                ? "Approve payout"
+                : "Pay instalment"
         }
         busy={pinBusy}
         error={pinError}
