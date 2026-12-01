@@ -250,7 +250,7 @@ export function SplitsPage({ user, balance, refreshBalance, refreshUnread }: Pro
 
                   {canPay && (
                     <Button className="mt-4 h-11 w-full" onClick={() => { setPayError(""); setPayTarget(s); }}>
-                      Pay @{s.creator?.username} · {kes(mine.shareAmount)}
+                      Pay @{s.creatorUsername} · {kes(mine.shareAmount)}
                     </Button>
                   )}
                 </Card>
@@ -306,7 +306,7 @@ export function SplitsPage({ user, balance, refreshBalance, refreshUnread }: Pro
           {payTarget && (
             <>
               <DialogHeader>
-                <DialogTitle>Pay @{payTarget.creator?.username}</DialogTitle>
+                <DialogTitle>Pay @{payTarget.creatorUsername}</DialogTitle>
                 <DialogDescription>{payTarget.description}</DialogDescription>
               </DialogHeader>
               <div className="space-y-4">
