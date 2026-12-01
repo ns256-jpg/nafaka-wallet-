@@ -214,10 +214,11 @@ export function WalletPage({ user, balance, balanceLoading, refreshBalance, refr
         setDepositProcessing(true);
         const res: any = await walletAPI.deposit(amt, getKey());
         setDepositProcessing(false);
-        if (res.status !== "PENDING" || !res.transactionId) {
-          throw new Error(res.message || "M-Pesa did not start the deposit. Please try again.");
+        if (res.status === "SUCCESS" && res.transactionId) {
+          finish({ kind: "Deposit", amount: amt, fee: 0, at: new Date(), reference: res.referenceCode });
+        } else {
+          throw new Error(res.message || "The deposit could not be completed. Please try again.");
         }
-        setWaiting({ id: res.transactionId, amount: amt, startedAt: Date.now(), timedOut: false });
       } else if (tab === "Send") {
         const res: any = await walletAPI.send(cleanUser, amt, note.trim() || undefined, pin, { key: getKey() });
         finish({ kind: "Send", amount: amt, fee: res.fee ?? sendFee, who: res.recipient || `@${cleanUser}`, reference: res.referenceCode, at: new Date() });
@@ -473,7 +474,7 @@ export function WalletPage({ user, balance, balanceLoading, refreshBalance, refr
 
             {tab === "Deposit" && (
               <p className="text-xs text-muted-foreground">
-                An M-Pesa prompt will be sent to your registered phone. Enter your M-Pesa PIN to confirm. Maximum {kes(DEPOSIT_MAX)} per deposit.
+                Add money directly to your available wallet balance. Maximum {kes(DEPOSIT_MAX)} per deposit.
               </p>
             )}
 
