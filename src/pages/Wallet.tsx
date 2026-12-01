@@ -473,7 +473,7 @@ export function WalletPage({ user, balance, balanceLoading, refreshBalance, refr
 
             {tab === "Deposit" && (
               <p className="text-xs text-muted-foreground">
-                Add funds to your NAFAKA balance. Maximum {kes(DEPOSIT_MAX)} per deposit.
+                An M-Pesa prompt will be sent to your registered phone. Enter your M-Pesa PIN to confirm. Maximum {kes(DEPOSIT_MAX)} per deposit.
               </p>
             )}
 
