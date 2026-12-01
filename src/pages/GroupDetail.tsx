@@ -487,7 +487,7 @@ export function GroupDetailPage({
           variants={item}
           className="space-y-4"
         >
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <Card className="p-4">
               <p className="text-xs text-muted-foreground">
                 Total contributed
@@ -499,22 +499,41 @@ export function GroupDetailPage({
 
             <Card className="p-4">
               <p className="text-xs text-muted-foreground">
+                Rotation pot · 80%
+              </p>
+              <p className="mt-1 text-lg font-semibold">
+                {kes(group.poolBalance)}
+              </p>
+            </Card>
+
+            <Card className="p-4">
+              <p className="text-xs text-muted-foreground">
+                Loan fund · {Number(group.loanFundPercent ?? 20)}%
+              </p>
+              <p className="mt-1 text-lg font-semibold">
+                {kes(group.loanFundBalance)}
+              </p>
+            </Card>
+
+            <Card className="p-4">
+              <p className="text-xs text-muted-foreground">
                 Total paid out
               </p>
               <p className="mt-1 text-lg font-semibold">
                 {kes(stats?.totalPaidOut)}
               </p>
             </Card>
-
-            <Card className="p-4">
-              <p className="text-xs text-muted-foreground">
-                Missed contributions
-              </p>
-              <p className="mt-1 text-lg font-semibold">
-                {stats?.missedContributions ?? 0}
-              </p>
-            </Card>
           </div>
+
+          <Card className="p-4">
+            <div className="flex items-center justify-between gap-3 text-sm">
+              <span className="text-muted-foreground">Contribution allocation</span>
+              <span className="font-medium">80% rotation · 20% loans</span>
+            </div>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Only amounts applied to monthly obligations enter these funds. Any overpayment remains visible as member credit.
+            </p>
+          </Card>
 
           <Card className="p-5">
             <h2 className="mb-1 font-medium">Rotation</h2>
@@ -814,6 +833,10 @@ export function GroupDetailPage({
                         {l.reason || "No reason given"} ·{" "}
                         {shortDate(l.createdAt)}
                       </p>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        {Number(l.interestRate ?? group.interestRate)}% interest · Repay {kes(l.totalRepayable ?? (Number(l.amount) * (1 + Number(l.interestRate ?? group.interestRate) / 100)))}
+                        {l.repaymentMonths ? ` · ${l.repaymentMonths} months` : ""}
+                      </p>
                     </div>
 
                     <span
@@ -830,6 +853,19 @@ export function GroupDetailPage({
                       <p className="mt-1.5 text-xs text-muted-foreground">
                         {kes(paid)} repaid of {kes(total)}
                       </p>
+                    </div>
+                  )}
+
+                  {(l.repayments || []).length > 0 && (
+                    <div className="mt-3 space-y-1 border-t pt-3">
+                      <p className="text-xs font-medium text-muted-foreground">Repayment schedule</p>
+                      {l.repayments.map((r: any) => (
+                        <div key={r.id} className="flex justify-between gap-3 text-xs">
+                          <span className="text-muted-foreground">{shortDate(r.dueDate)}</span>
+                          <span>{kes(r.amount)}</span>
+                          <span className={r.status === "PAID" ? "text-chart-3" : "text-muted-foreground"}>{r.status}</span>
+                        </div>
+                      ))}
                     </div>
                   )}
 
