@@ -194,7 +194,7 @@ export function WalletPage({ user, balance, balanceLoading, refreshBalance, refr
     try {
       if (tab === "Deposit") {
         const res: any = await walletAPI.deposit(amt, getKey());
-        if (res.status !== "SUCCESS") throw new Error(res.message || "Simulated deposit was not completed.");
+        if (res.status !== "SUCCESS") throw new Error(res.message || "Deposit was not completed.");
         finish({ kind: "Deposit", amount: amt, fee: 0, at: new Date(), reference: res.referenceCode });
       } else if (tab === "Send") {
         const res: any = await walletAPI.send(cleanUser, amt, note.trim() || undefined, pin, { key: getKey() });
@@ -244,10 +244,10 @@ export function WalletPage({ user, balance, balanceLoading, refreshBalance, refr
   };
 
   const labels: Record<TabId, string> = {
-    Deposit: "Add simulated money",
+    Deposit: "Add money",
     Send: "Send money",
     Request: "Request money",
-    Withdraw: "Withdraw simulated money",
+    Withdraw: "Withdraw money",
   };
   const cta: Record<TabId, string> = {
     Deposit: "Add money",
@@ -259,8 +259,8 @@ export function WalletPage({ user, balance, balanceLoading, refreshBalance, refr
   const subline = (r: Receipt) => {
     if (r.kind === "Send") return `to ${r.who}`;
     if (r.kind === "Request") return `requested from ${r.who}`;
-    if (r.kind === "Withdraw") return "from your simulated wallet";
-    return "to your simulated wallet";
+    if (r.kind === "Withdraw") return "to your account";
+    return "to your account";
   };
 
   const showFees = receipt && (receipt.kind === "Send" || receipt.kind === "Withdraw");
@@ -373,13 +373,13 @@ export function WalletPage({ user, balance, balanceLoading, refreshBalance, refr
               )}
               <div className="flex justify-between"><span className="text-muted-foreground">Date</span><span>{formatWhen(receipt.at)}</span></div>
               {receipt.kind === "Withdraw" && (
-                <div className="flex justify-between"><span className="text-muted-foreground">Status</span><span className="text-chart-3">Completed · Simulation</span></div>
+                <div className="flex justify-between"><span className="text-muted-foreground">Status</span><span className="text-chart-3">Completed</span></div>
               )}
             </div>
 
             {receipt.kind === "Withdraw" && (
               <p className="mt-3 text-xs text-muted-foreground">
-                No real money is sent. The simulated balance is reduced immediately.
+                Your available balance is updated immediately.
               </p>
             )}
 
@@ -441,12 +441,12 @@ export function WalletPage({ user, balance, balanceLoading, refreshBalance, refr
 
             {tab === "Deposit" && (
               <p className="text-xs text-muted-foreground">
-                This adds simulated funds instantly. No M-Pesa prompt or real payment is made. Maximum {kes(DEPOSIT_MAX)} per deposit.
+                Add funds to your NAFAKA balance. Maximum {kes(DEPOSIT_MAX)} per deposit.
               </p>
             )}
 
             {tab === "Withdraw" && (
-              <p className="text-xs text-muted-foreground">This deducts simulated funds only. No M-Pesa transfer is made. Minimum {kes(WITHDRAW_MIN)}.</p>
+              <p className="text-xs text-muted-foreground">Withdraw from your available balance. Minimum {kes(WITHDRAW_MIN)}.</p>
             )}
 
             {(tab === "Send" || tab === "Withdraw") && PinField}
