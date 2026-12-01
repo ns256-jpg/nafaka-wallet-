@@ -502,7 +502,7 @@ export function GroupDetailPage({
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <h2 className="font-semibold">Contribution received</h2>
-                  <p className="mt-1 text-sm text-muted-foreground">Your {kes(contributionReceipt.amount)} payment has been recorded in simulation mode.</p>
+                  <p className="mt-1 text-sm text-muted-foreground">Your {kes(contributionReceipt.amount)} payment has been recorded.</p>
                 </div>
                 <span className="rounded-full bg-chart-3/15 px-2.5 py-1 text-xs font-medium text-chart-3">Successful</span>
               </div>
@@ -630,7 +630,7 @@ export function GroupDetailPage({
                   size="sm"
                   disabled={!!busy || !nextRecipient}
                   onClick={() => {
-                    const raw = window.prompt(`Enter the gross simulated payout amount for ${nextRecipientName || "the next member"} (KES):`);
+                    const raw = window.prompt(`Enter the gross payout amount for ${nextRecipientName || "the next member"} (KES):`);
                     if (raw === null) return;
                     const amount = Number(raw);
                     if (!Number.isFinite(amount) || amount <= 0) {
