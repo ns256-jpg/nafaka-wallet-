@@ -41,6 +41,8 @@ export function GroupsPage({ user, openGroup }: Props) {
   const [frequency, setFrequency] = useState<"WEEKLY" | "MONTHLY">("MONTHLY");
   const [interest, setInterest] = useState("");
   const [usernames, setUsernames] = useState("");
+  const [coApproverUsername, setCoApproverUsername] = useState("");
+  const [startDate, setStartDate] = useState("");
 
   const load = useCallback(async () => {
     try {
@@ -73,7 +75,7 @@ export function GroupsPage({ user, openGroup }: Props) {
   };
 
   const resetForm = () => {
-    setName(""); setAmount(""); setFrequency("MONTHLY"); setInterest(""); setUsernames(""); setFormError("");
+    setName(""); setAmount(""); setFrequency("MONTHLY"); setInterest(""); setUsernames(""); setCoApproverUsername(""); setStartDate(""); setFormError("");
   };
 
   const create = async () => {
@@ -82,6 +84,10 @@ export function GroupsPage({ user, openGroup }: Props) {
     if (!name.trim()) return setFormError("Give the group a name.");
     if (!Number(amount) || Number(amount) < 1) return setFormError("Enter a contribution amount of at least KES 1.");
     if (list.length === 0) return setFormError("Invite at least one member by username.");
+    const coApprover = coApproverUsername.trim().replace(/^@/, "").toLowerCase();
+    if (coApprover && !list.map((u) => u.toLowerCase()).includes(coApprover)) {
+      return setFormError("The co-approver must be one of the invited members.");
+    }
     setSaving(true);
     try {
       await groupsAPI.create({
@@ -90,6 +96,8 @@ export function GroupsPage({ user, openGroup }: Props) {
         frequency,
         interestRate: interest ? Number(interest) : 0,
         memberUsernames: list,
+        ...(coApprover ? { coApproverUsername: coApprover } : {}),
+        ...(startDate ? { startDate } : {}),
       });
       setOpen(false);
       resetForm();
@@ -249,6 +257,19 @@ export function GroupsPage({ user, openGroup }: Props) {
                     {f === "WEEKLY" ? "Weekly" : "Monthly"}
                   </Button>
                 ))}
+              </div>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="g-start-date">Contribution tracking starts</Label>
+                <Input id="g-start-date" type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
+                <p className="text-xs text-muted-foreground">You can enter a past date to record earlier monthly contributions.</p>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="g-co-approver">Co-approver username</Label>
+                <Input id="g-co-approver" value={coApproverUsername} onChange={(e) => setCoApproverUsername(e.target.value)} placeholder="@username" />
+                <p className="text-xs text-muted-foreground">Must also be in the invited members list.</p>
               </div>
             </div>
 
