@@ -341,8 +341,8 @@ export const loansAPI = {
     apiFetch(`/loans/${loanId}/approve`, { method: "POST", body: withAuth(auth), key }),
   reject: (loanId: string, reason?: string) => apiFetch(`/loans/${loanId}/reject`, { method: "POST", body: { reason } }),
   cancel: (loanId: string) => apiFetch(`/loans/${loanId}/cancel`, { method: "POST" }),
-  repay: (loanId: string, instalments: number, auth?: PaymentAuth | string, key?: string) =>
-    apiFetch(`/loans/${loanId}/repay`, { method: "POST", body: { instalments, ...withAuth(auth) }, key }),
+  repay: (loanId: string, amount: number, auth?: PaymentAuth | string, key?: string) =>
+    apiFetch(`/loans/${loanId}/repay`, { method: "POST", body: { amount, ...withAuth(auth) }, key }),
   getOne: (loanId: string) => apiFetch(`/loans/${loanId}`),
 };
 
