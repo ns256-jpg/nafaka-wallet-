@@ -567,7 +567,7 @@ export function GroupDetailPage({
                       <p className="text-sm font-medium">{p.recipient} · {kes(p.amount)}</p>
                       <p className="text-xs text-muted-foreground">Cycle {p.rotationCycle} · {p.status}</p>
                     </div>
-                    {p.status === "PENDING" && (isAdmin || group.isCoApprover) && (
+                    {p.status === "PENDING" && ((isAdmin && !p.recipientIsAdmin) || (group.isCoApprover && p.recipientIsAdmin)) && (
                       <Button
                         size="sm"
                         variant="secondary"
