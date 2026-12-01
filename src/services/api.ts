@@ -196,6 +196,7 @@ export const passkeyAPI = {
 export const walletAPI = {
   getBalance: () => apiFetch("/wallet"), // the full summary: balance, pending, limits, PIN state, hold and freeze
   deposit: (amount: number, key?: string) => apiFetch("/mpesa/deposit", { method: "POST", body: { amount }, key }),
+  pendingDeposit: () => apiFetch("/mpesa/pending-deposit"),
   status: (id: string) => apiFetch(`/mpesa/status/${id}`),
   withdraw: (amount: number, auth?: PaymentAuth | string, key?: string) =>
     apiFetch("/mpesa/withdraw", { method: "POST", body: { amount, ...withAuth(auth) }, key }),
