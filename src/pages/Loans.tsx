@@ -127,7 +127,7 @@ export function LoansPage({ user, navigate, openGroup }: Props) {
             <span className="grid h-14 w-14 place-items-center rounded-2xl bg-primary/15 text-primary"><HandCoins size={26} /></span>
             <h2 className="mt-4 text-lg font-medium">{filter === "Mine" ? "You have no loans" : "No loans in your groups"}</h2>
             <p className="mt-1 max-w-sm text-sm text-muted-foreground">
-              Open one of your groups and request a loan from its pool. Repayments are deducted automatically.
+              Open one of your groups and request a loan from its pool. Make repayments from your group loan schedule when they are due.
             </p>
             <Button className="mt-5" onClick={() => navigate("Groups")}>Go to groups</Button>
           </Card>

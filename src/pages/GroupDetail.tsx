@@ -26,7 +26,8 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
-import { groupsAPI, loansAPI } from "@/services/api";
+import { groupsAPI, loansAPI, newKey } from "@/services/api";
+import { PinPrompt } from "@/components/shared/PinPrompt";
 import type { User } from "@/types";
 
 interface Props {
@@ -100,6 +101,12 @@ export function GroupDetailPage({
   const [loanReason, setLoanReason] = useState("");
   const [loanMonths, setLoanMonths] = useState("3");
   const [loanError, setLoanError] = useState("");
+
+  const [contributionOpen, setContributionOpen] = useState(false);
+  const [contributionAmount, setContributionAmount] = useState("");
+  const [pinAction, setPinAction] = useState<any>(null);
+  const [pinBusy, setPinBusy] = useState(false);
+  const [pinError, setPinError] = useState("");
 
   const load = useCallback(async () => {
     if (!groupId) return;
@@ -191,6 +198,43 @@ export function GroupDetailPage({
     } finally {
       setBusy(null);
     }
+  };
+
+  const confirmPinAction = async (pin: string) => {
+    if (!pinAction || !groupId) return;
+    setPinBusy(true);
+    setPinError("");
+
+    try {
+      if (pinAction.kind === "contribution") {
+        await groupsAPI.contribute(groupId, Number(contributionAmount), pin, newKey());
+        setContributionOpen(false);
+        setContributionAmount("");
+      } else if (pinAction.kind === "approve") {
+        await loansAPI.approve(pinAction.loan.id, pin, newKey());
+      } else if (pinAction.kind === "repay") {
+        await loansAPI.repay(pinAction.loan.id, 1, pin, newKey());
+      }
+
+      setPinAction(null);
+      await load();
+      refreshBalance();
+    } catch (e: any) {
+      setPinError(e.message || "The payment could not be confirmed.");
+    } finally {
+      setPinBusy(false);
+    }
+  };
+
+  const startContribution = () => {
+    const amount = Number(contributionAmount);
+    if (!Number.isFinite(amount) || amount < 1) {
+      setError("Enter a contribution of at least KES 1.");
+      return;
+    }
+    setError("");
+    setPinError("");
+    setPinAction({ kind: "contribution" });
   };
 
   if (!groupId) {
@@ -329,6 +373,19 @@ export function GroupDetailPage({
           <p className="mt-1 text-4xl font-semibold tracking-tight">
             {kes(group.poolBalance)}
           </p>
+
+          {group.myStatus === "ACTIVE" && group.status === "ACTIVE" && (
+            <Button
+              className="mt-4"
+              onClick={() => {
+                setContributionAmount(String(group.contributionAmount || ""));
+                setContributionOpen(true);
+                setError("");
+              }}
+            >
+              Make contribution
+            </Button>
+          )}
 
           <div className="mt-5 grid grid-cols-2 gap-4 text-sm sm:grid-cols-4">
             <div>
@@ -686,39 +743,52 @@ export function GroupDetailPage({
                     </div>
                   )}
 
-                  {isAdmin && l.status === "PENDING" && (
-                    <div className="mt-3 flex gap-2">
+                  {((isAdmin && l.status === "PENDING") ||
+                    (group.isCoApprover && l.status === "APPROVED")) && (
+                    <div className="mt-3 flex flex-wrap gap-2">
                       <Button
                         size="sm"
                         className="gap-1"
-                        disabled={busy === `ap-${l.id}`}
-                        onClick={() =>
-                          run(
-                            `ap-${l.id}`,
-                            () => loansAPI.approve(l.id)
-                          )
-                        }
+                        onClick={() => {
+                          setPinError("");
+                          setPinAction({ kind: "approve", loan: l });
+                        }}
                       >
                         <Check size={14} />
-                        Approve
+                        {group.isCoApprover && l.status === "APPROVED" ? "Final approve" : "Approve"}
                       </Button>
 
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        className="gap-1"
-                        disabled={busy === `rj-${l.id}`}
-                        onClick={() =>
-                          run(
-                            `rj-${l.id}`,
-                            () => loansAPI.reject(l.id)
-                          )
-                        }
-                      >
-                        <X size={14} />
-                        Reject
-                      </Button>
+                      {isAdmin && l.status === "PENDING" && (
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          className="gap-1"
+                          disabled={busy === `rj-${l.id}`}
+                          onClick={() =>
+                            run(
+                              `rj-${l.id}`,
+                              () => loansAPI.reject(l.id)
+                            )
+                          }
+                        >
+                          <X size={14} />
+                          Reject
+                        </Button>
+                      )}
                     </div>
+                  )}
+
+                  {l.borrowerId === user.id && l.status === "ACTIVE" && (
+                    <Button
+                      size="sm"
+                      className="mt-3"
+                      onClick={() => {
+                        setPinError("");
+                        setPinAction({ kind: "repay", loan: l });
+                      }}
+                    >
+                      Pay next instalment
+                    </Button>
                   )}
 
                   {(l.repayments || []).length > 0 && (
@@ -826,14 +896,76 @@ export function GroupDetailPage({
         </motion.div>
       )}
 
+      <Dialog open={contributionOpen} onOpenChange={setContributionOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Make a group contribution</DialogTitle>
+            <DialogDescription>
+              Pay any amount from your NAFAKA wallet. Partial payments are accepted and any excess is kept as credit for future contributions.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="group-contribution-amount">Amount (KES)</Label>
+              <Input
+                id="group-contribution-amount"
+                type="number"
+                min={1}
+                step="0.01"
+                value={contributionAmount}
+                onChange={(e) => setContributionAmount(e.target.value)}
+                placeholder="1000"
+              />
+            </div>
+            <Button className="w-full" onClick={startContribution}>
+              Continue
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <PinPrompt
+        open={!!pinAction}
+        title={
+          pinAction?.kind === "contribution"
+            ? "Confirm group contribution"
+            : pinAction?.kind === "approve"
+              ? "Confirm loan approval"
+              : "Confirm loan repayment"
+        }
+        rows={
+          pinAction?.kind === "contribution"
+            ? [{ label: "Group", value: group.name }, { label: "Amount", value: kes(contributionAmount) }]
+            : pinAction?.loan
+              ? [{ label: "Group", value: group.name }, { label: "Loan", value: kes(pinAction.loan.amount) }]
+              : []
+        }
+        confirmLabel={
+          pinAction?.kind === "contribution"
+            ? "Pay contribution"
+            : pinAction?.kind === "approve"
+              ? "Approve loan"
+              : "Pay instalment"
+        }
+        busy={pinBusy}
+        error={pinError}
+        onConfirm={(pin) => void confirmPinAction(pin)}
+        onClose={() => {
+          if (!pinBusy) {
+            setPinAction(null);
+            setPinError("");
+          }
+        }}
+      />
+
       <Dialog open={loanOpen} onOpenChange={setLoanOpen}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Request a loan</DialogTitle>
 
             <DialogDescription>
-              The group admin reviews your request. If approved,
-              repayments are deducted from your wallet automatically.
+              Your group admin and appointed co-approver review the request.
+              You can make repayments from your loan schedule.
             </DialogDescription>
           </DialogHeader>
 

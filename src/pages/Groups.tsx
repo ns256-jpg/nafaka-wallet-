@@ -158,7 +158,7 @@ export function GroupsPage({ user, openGroup }: Props) {
             <span className="grid h-14 w-14 place-items-center rounded-2xl bg-primary/15 text-primary"><Users size={26} /></span>
             <h2 className="mt-4 text-lg font-medium">No groups yet</h2>
             <p className="mt-1 max-w-sm text-sm text-muted-foreground">
-              Create a group, invite people by username, and contributions are collected automatically.
+              Create a group, invite people by username, and let members pay contributions from their wallets.
             </p>
             <Button className="mt-5 gap-2" onClick={() => { resetForm(); setOpen(true); }}>
               <Plus size={16} />Create your first group

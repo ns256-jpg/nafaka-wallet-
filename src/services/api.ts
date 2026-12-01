@@ -324,6 +324,8 @@ export const groupsAPI = {
     apiFetch(`/groups/${id}/controls`, { method: "PATCH", body: data }),
   postNotice: (id: string, message: string) => apiFetch(`/groups/${id}/notices`, { method: "POST", body: { message } }),
   close: (id: string, auth?: PaymentAuth | string, key?: string) => apiFetch(`/groups/${id}/close`, { method: "POST", body: withAuth(auth), key }),
+  contribute: (id: string, amount: number, auth?: PaymentAuth | string, key?: string) =>
+    apiFetch(`/groups/${id}/contributions`, { method: "POST", body: { amount, ...withAuth(auth) }, key }),
   getAnalytics: (id: string) => apiFetch(`/groups/${id}/analytics`),
 };
 
