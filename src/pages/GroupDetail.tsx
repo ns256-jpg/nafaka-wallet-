@@ -158,6 +158,26 @@ export function GroupDetailPage({
     }
   };
 
+  const deleteGroup = async () => {
+    if (!groupId || !isAdmin) return;
+    const confirmed = window.confirm(
+      `Permanently delete "${group?.name}"? Its group setup, members, contributions, payouts, notices and non-outstanding loan records will be removed. Permanent wallet transactions will remain in the ledger. This cannot be undone.`
+    );
+    if (!confirmed) return;
+
+    setBusy("delete");
+    setError("");
+    try {
+      await groupsAPI.delete(groupId);
+      refreshBalance();
+      navigate("Groups");
+    } catch (e: any) {
+      setError(e.message || "Could not delete group");
+    } finally {
+      setBusy(null);
+    }
+  };
+
   const postNotice = () => {
     if (!notice.trim() || !groupId) return;
 
@@ -348,10 +368,22 @@ export function GroupDetailPage({
           </div>
 
           {isAdmin && (
-            <span className="flex items-center gap-1 rounded-full bg-chart-4/15 px-3 py-1 text-xs font-medium text-chart-4">
-              <Crown size={13} />
-              Admin
-            </span>
+            <div className="flex items-center gap-2">
+              <span className="flex items-center gap-1 rounded-full bg-chart-4/15 px-3 py-1 text-xs font-medium text-chart-4">
+                <Crown size={13} />
+                Admin
+              </span>
+              <Button
+                type="button"
+                variant="destructive"
+                size="sm"
+                onClick={deleteGroup}
+                disabled={busy === "delete"}
+              >
+                <Trash2 size={14} className="mr-1" />
+                {busy === "delete" ? "Deleting…" : "Delete group"}
+              </Button>
+            </div>
           )}
         </div>
       </motion.div>
