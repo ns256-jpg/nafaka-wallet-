@@ -51,6 +51,7 @@ export function NotificationsPage({ navigate, openGroup, refreshUnread }: Props)
   const [marking, setMarking] = useState(false);
   const [settling, setSettling] = useState<string | null>(null);
   const [settleError, setSettleError] = useState("");
+  const [settledIds, setSettledIds] = useState<Set<string>>(() => new Set());
 
   const load = useCallback(async () => {
     try {
@@ -204,7 +205,7 @@ export function NotificationsPage({ navigate, openGroup, refreshUnread }: Props)
                           <span className="mt-1 block text-xs text-muted-foreground">{timeOf(n.createdAt)}</span>
                         </button>
                         {(n as Notification & { entityType?: string; entityId?: string | null }).entityType === "BILL_SPLIT" &&
-                          (n as Notification & { entityId?: string | null }).entityId && (
+                          (n as Notification & { entityId?: string | null }).entityId && !settledIds.has(n.id) && (
                           <Button size="sm" className="mt-2 h-8" disabled={settling === n.id} onClick={() => settleFromNotification(n)}>
                             {settling === n.id ? "Settling…" : "Settle my share"}
                           </Button>
