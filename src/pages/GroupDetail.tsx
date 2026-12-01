@@ -101,6 +101,7 @@ export function GroupDetailPage({
   const [loanReason, setLoanReason] = useState("");
   const [loanMonths, setLoanMonths] = useState("3");
   const [loanError, setLoanError] = useState("");
+  const [repayAmount, setRepayAmount] = useState("");
 
   const [contributionOpen, setContributionOpen] = useState(false);
   const [contributionAmount, setContributionAmount] = useState("");
@@ -236,7 +237,7 @@ export function GroupDetailPage({
       } else if (pinAction.kind === "approve") {
         await loansAPI.approve(pinAction.loan.id, pin, newKey());
       } else if (pinAction.kind === "repay") {
-        await loansAPI.repay(pinAction.loan.id, 1, pin, newKey());
+        await loansAPI.repay(pinAction.loan.id, Number(pinAction.amount), pin, newKey());
       } else if (pinAction.kind === "payout") {
         await groupsAPI.approvePayout(groupId, pinAction.payout.id, pin, newKey());
       }
@@ -967,16 +968,48 @@ export function GroupDetailPage({
                   )}
 
                   {l.borrowerId === user.id && l.status === "ACTIVE" && (
-                    <Button
-                      size="sm"
-                      className="mt-3"
-                      onClick={() => {
-                        setPinError("");
-                        setPinAction({ kind: "repay", loan: l });
-                      }}
-                    >
-                      Pay next instalment
-                    </Button>
+                    <div className="mt-4 space-y-2 rounded-xl border bg-background/50 p-3">
+                      <p className="text-sm font-medium">Make a repayment</p>
+                      <p className="text-xs text-muted-foreground">
+                        Enter any amount to pay part of the balance or settle the loan in full. No fixed instalments are required.
+                      </p>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <div className="min-w-0 flex-1">
+                          <Label htmlFor={`repay-${l.id}`} className="sr-only">Repayment amount (KES)</Label>
+                          <Input
+                            id={`repay-${l.id}`}
+                            type="number"
+                            min="1"
+                            max={Math.max(total - paid, 0)}
+                            step="0.01"
+                            value={repayAmount}
+                            onChange={(e) => setRepayAmount(e.target.value)}
+                            placeholder={`Amount up to ${kes(Math.max(total - paid, 0))}`}
+                          />
+                        </div>
+                        <Button
+                          size="sm"
+                          disabled={!Number.isFinite(Number(repayAmount)) || Number(repayAmount) <= 0 || Number(repayAmount) > total - paid}
+                          onClick={() => {
+                            setPinError("");
+                            setPinAction({ kind: "repay", loan: l, amount: Number(repayAmount) });
+                          }}
+                        >
+                          Pay entered amount
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => {
+                            setRepayAmount(String(Math.max(total - paid, 0)));
+                            setPinError("");
+                            setPinAction({ kind: "repay", loan: l, amount: Math.max(total - paid, 0) });
+                          }}
+                        >
+                          Pay full balance
+                        </Button>
+                      </div>
+                    </div>
                   )}
 
                   {(l.repayments || []).length > 0 && (
@@ -1127,7 +1160,7 @@ export function GroupDetailPage({
           pinAction?.kind === "contribution"
             ? [{ label: "Group", value: group.name }, { label: "Amount", value: kes(contributionAmount) }]
             : pinAction?.loan
-              ? [{ label: "Group", value: group.name }, { label: "Loan", value: kes(pinAction.loan.amount) }]
+              ? [{ label: "Group", value: group.name }, { label: "Loan", value: kes(pinAction.loan.amount) }, ...(pinAction.kind === "repay" ? [{ label: "Repayment amount", value: kes(pinAction.amount) }] : [])]
               : pinAction?.payout
                 ? [{ label: "Group", value: group.name }, { label: "Payout", value: kes(pinAction.payout.amount) }, { label: "Recipient", value: pinAction.payout.recipient }]
                 : []
@@ -1139,7 +1172,7 @@ export function GroupDetailPage({
               ? "Approve loan"
               : pinAction?.kind === "payout"
                 ? "Approve payout"
-                : "Pay instalment"
+                : "Confirm repayment"
         }
         busy={pinBusy}
         error={pinError}
@@ -1158,8 +1191,7 @@ export function GroupDetailPage({
             <DialogTitle>Request a loan</DialogTitle>
 
             <DialogDescription>
-              Your group admin and appointed co-approver review the request.
-              You can make repayments from your loan schedule.
+              Your group admin and appointed co-approver review the request. Choose a repayment period; you may repay any amount at any time, including early or in full.
             </DialogDescription>
           </DialogHeader>
 
