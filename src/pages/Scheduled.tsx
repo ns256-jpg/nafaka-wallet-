@@ -56,7 +56,6 @@ export function ScheduledPage(_props: Props) {
   const [frequency, setFrequency] = useState<Freq>("MONTHLY");
   const [startDate, setStartDate] = useState(todayLocal());
   const [createError, setCreateError] = useState("");
-  const [paymentPin, setPaymentPin] = useState("");
   const [creating, setCreating] = useState(false);
 
   const [deleteTarget, setDeleteTarget] = useState<any | null>(null);
@@ -92,7 +91,7 @@ export function ScheduledPage(_props: Props) {
     : null;
 
   const resetCreate = () => {
-    setRecipient(""); setAmount(""); setFrequency("MONTHLY"); setStartDate(todayLocal()); setCreateError(""); setPaymentPin("");
+    setRecipient(""); setAmount(""); setFrequency("MONTHLY"); setStartDate(todayLocal()); setCreateError("");
   };
 
   const create = async () => {
@@ -103,10 +102,9 @@ export function ScheduledPage(_props: Props) {
     if (!amt || amt < 1) return setCreateError("Enter an amount of at least KES 1.");
     if (!startDate) return setCreateError("Choose when the first payment goes out.");
     if (startDate < todayLocal()) return setCreateError("The start date can't be in the past.");
-    if (!/^\d{4,6}$/.test(paymentPin)) return setCreateError("Enter your 4–6 digit wallet PIN to authorise this schedule.");
     setCreating(true);
     try {
-      await scheduledAPI.create({ recipientUsername: user, amount: amt, frequency, startDate }, { pin: paymentPin });
+      await scheduledAPI.create({ recipientUsername: user, amount: amt, frequency, startDate });
       setCreateOpen(false);
       resetCreate();
       await load();
@@ -278,11 +276,6 @@ export function ScheduledPage(_props: Props) {
                   </Button>
                 ))}
               </div>
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="sc-pin">Confirm with wallet PIN</Label>
-              <Input id="sc-pin" type="password" inputMode="numeric" autoComplete="off" maxLength={6} value={paymentPin} onChange={(e) => setPaymentPin(e.target.value.replace(/\D/g, "").slice(0, 6))} placeholder="Enter 4–6 digit PIN" />
-              <p className="text-xs text-muted-foreground">Your PIN authorises creation of the schedule. It is not saved with the schedule.</p>
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="sc-date">First payment on</Label>
