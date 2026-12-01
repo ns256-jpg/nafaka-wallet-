@@ -43,7 +43,6 @@ interface Receipt {
   who?: string;
   reference?: string;
   at: Date;
-  isDemo?: boolean;
 }
 
 interface Waiting {
@@ -196,14 +195,13 @@ export function WalletPage({ user, balance, balanceLoading, refreshBalance, refr
     setBusy(true);
     try {
       if (tab === "Deposit") {
-        // This deployment uses a demo wallet credit, not a Safaricom STK Push.
         setDepositProcessing(true);
-        await new Promise((resolve) => window.setTimeout(resolve, 2200));
         const res: any = await walletAPI.deposit(amt, getKey());
-        if (res.status !== "SUCCESS") throw new Error(res.message || "Deposit was not completed.");
-        if (res.mode !== "SIMULATION") throw new Error("We couldn't verify the deposit type. Please contact support before retrying.");
-        finish({ kind: "Deposit", amount: amt, fee: 0, at: new Date(), reference: res.referenceCode, isDemo: true });
         setDepositProcessing(false);
+        if (res.status !== "PENDING" || !res.transactionId) {
+          throw new Error(res.message || "M-Pesa did not start the deposit. Please try again.");
+        }
+        setWaiting({ id: res.transactionId, amount: amt, startedAt: Date.now(), timedOut: false });
       } else if (tab === "Send") {
         const res: any = await walletAPI.send(cleanUser, amt, note.trim() || undefined, pin, { key: getKey() });
         finish({ kind: "Send", amount: amt, fee: res.fee ?? sendFee, who: res.recipient || `@${cleanUser}`, reference: res.referenceCode, at: new Date() });
