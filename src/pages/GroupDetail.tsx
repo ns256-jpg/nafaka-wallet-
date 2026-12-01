@@ -104,6 +104,7 @@ export function GroupDetailPage({
 
   const [contributionOpen, setContributionOpen] = useState(false);
   const [contributionAmount, setContributionAmount] = useState("");
+  const [contributionReceipt, setContributionReceipt] = useState<any>(null);
   const [pinAction, setPinAction] = useState<any>(null);
   const [pinBusy, setPinBusy] = useState(false);
   const [pinError, setPinError] = useState("");
@@ -227,7 +228,9 @@ export function GroupDetailPage({
 
     try {
       if (pinAction.kind === "contribution") {
-        await groupsAPI.contribute(groupId, Number(contributionAmount), pin, newKey());
+        const receipt = await groupsAPI.contribute(groupId, Number(contributionAmount), pin, newKey());
+        setContributionReceipt(receipt);
+        setTab("Overview");
         setContributionOpen(false);
         setContributionAmount("");
       } else if (pinAction.kind === "approve") {
@@ -487,6 +490,36 @@ export function GroupDetailPage({
           variants={item}
           className="space-y-4"
         >
+          {contributionReceipt && (
+            <Card className="border-chart-3/30 p-5">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h2 className="font-semibold">Contribution received</h2>
+                  <p className="mt-1 text-sm text-muted-foreground">Your {kes(contributionReceipt.amount)} payment has been recorded in simulation mode.</p>
+                </div>
+                <span className="rounded-full bg-chart-3/15 px-2.5 py-1 text-xs font-medium text-chart-3">Successful</span>
+              </div>
+              <div className="mt-4 grid gap-3 sm:grid-cols-3">
+                <div className="rounded-lg bg-muted/50 p-3">
+                  <p className="text-xs text-muted-foreground">Rotation payout pool · 80%</p>
+                  <p className="mt-1 text-lg font-semibold">{kes(contributionReceipt.poolPart)}</p>
+                </div>
+                <div className="rounded-lg bg-muted/50 p-3">
+                  <p className="text-xs text-muted-foreground">Group loan fund · 20%</p>
+                  <p className="mt-1 text-lg font-semibold">{kes(contributionReceipt.loanFundPart)}</p>
+                </div>
+                <div className="rounded-lg bg-muted/50 p-3">
+                  <p className="text-xs text-muted-foreground">Held as your credit</p>
+                  <p className="mt-1 text-lg font-semibold">{kes(contributionReceipt.creditAdded)}</p>
+                </div>
+              </div>
+              <p className="mt-3 text-xs text-muted-foreground">
+                {kes(contributionReceipt.allocated)} was applied to contribution obligations. Previously held credit applied: {kes(contributionReceipt.creditUsed)}. Only applied amounts are split between the two group funds; excess remains your member credit.
+              </p>
+              <Button className="mt-3" size="sm" variant="outline" onClick={() => setContributionReceipt(null)}>Dismiss receipt</Button>
+            </Card>
+          )}
+
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <Card className="p-4">
               <p className="text-xs text-muted-foreground">
