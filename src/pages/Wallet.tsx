@@ -147,21 +147,7 @@ export function WalletPage({ user, balance, balanceLoading, refreshBalance, refr
     if (tab === "Request") loadIncoming();
   }, [tab, loadIncoming]);
 
-  // Restore an in-flight M-Pesa prompt if the wallet page was refreshed.
-  useEffect(() => {
-    let active = true;
-    walletAPI.pendingDeposit().then((res: any) => {
-      if (!active || !res.pending || !res.transactionId) return;
-      const createdAt = res.createdAt ? new Date(res.createdAt).getTime() : Date.now();
-      setWaiting({
-        id: res.transactionId,
-        amount: Number(res.amount),
-        startedAt: Number.isFinite(createdAt) ? createdAt : Date.now(),
-        timedOut: false,
-      });
-    }).catch(() => {});
-    return () => { active = false; };
-  }, []);
+  // Deposits are immediate wallet credits; do not restore legacy M-Pesa PIN prompts.
 
   // Watch a pending deposit until M-Pesa confirms or rejects it
   useEffect(() => {
